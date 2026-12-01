@@ -10,6 +10,9 @@ import android.graphics.Rect
 import android.view.ActionMode
 import android.view.Menu
 import android.view.MenuItem
+import android.view.HapticFeedbackConstants
+import android.view.MotionEvent
+import android.view.ScaleGestureDetector
 import android.view.View
 import android.view.ViewGroup
 import android.util.Log
@@ -23,6 +26,7 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -159,6 +163,7 @@ fun ReaderScreen(route: Route.Reader, navigator: AppNavigator) {
         bookmarked = notes.bookmarked,
         overlay = {
             notes.popup?.let { SelectionPopupHost(it, popupActions) }
+            PinchSizesPill(state.pinch, Modifier.align(Alignment.TopCenter))
             // The end of the book: the next book in the series (feature.seriesnext).
             EndOfBookCard(
                 route.bookId, state.fraction, bookEnd = state.bookEnd, ready = !state.loading && state.error == null,
@@ -258,6 +263,19 @@ private fun ReaderWebView(viewModel: ReaderViewModel, background: androidx.compo
                 isHorizontalScrollBarEnabled = false
                 isFocusable = true
                 isFocusableInTouchMode = true
+                // Pinching changes the text size, as the settings' text size does.
+                pinch = object : PinchListener {
+                    override fun onPinchStart() = viewModel.startPinch()
+
+                    override fun onPinch(scale: Float) {
+                        val size = viewModel.pinchedSize(scale) ?: return
+                        viewModel.applyPinchedSize(size)
+                        // A tick on arriving back at the size the book opened at.
+                        if (size == viewModel.state.value.openedFontSize) performHapticFeedback(HapticFeedbackConstants.CONFIRM)
+                    }
+
+                    override fun onPinchEnd() = viewModel.endPinch()
+                }
                 // Volume keys turn pages; the key-ups are consumed too so there's no volume beep.
                 setOnKeyListener { _, keyCode, event ->
                     when (keyCode) {
@@ -356,6 +374,49 @@ internal fun pageColors(prefs: ReaderPrefs): PageColors {
  * the settled selection) takes its place. Internal for the device tests, which host the reader page in it.
  */
 internal class SelectionWebView(context: Context) : WebView(context) {
+    /** Told about two-finger pinches on the page, which the page itself then never sees. */
+    var pinch: PinchListener? = null
+
+    private var pinching = false
+    private var pinchScale = 1f
+    private val scaler = ScaleGestureDetector(
+        context,
+        object : ScaleGestureDetector.SimpleOnScaleGestureListener() {
+            override fun onScaleBegin(detector: ScaleGestureDetector): Boolean {
+                val listener = pinch ?: return false
+                pinchScale = 1f
+                listener.onPinchStart()
+                return true
+            }
+
+            override fun onScale(detector: ScaleGestureDetector): Boolean {
+                pinchScale *= detector.scaleFactor
+                pinch?.onPinch(pinchScale)
+                return true
+            }
+
+            override fun onScaleEnd(detector: ScaleGestureDetector) {
+                pinch?.onPinchEnd()
+            }
+        },
+    ).apply { isQuickScaleEnabled = false }
+
+    @SuppressLint("ClickableViewAccessibility")
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (pinch == null) return super.dispatchTouchEvent(event)
+        scaler.onTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_POINTER_DOWN && !pinching) {
+            // A second finger: the page drops whatever the first began (a swipe, a selection).
+            pinching = true
+            val cancel = MotionEvent.obtain(event).apply { action = MotionEvent.ACTION_CANCEL }
+            super.dispatchTouchEvent(cancel)
+            cancel.recycle()
+        }
+        if (!pinching) return super.dispatchTouchEvent(event)
+        if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) pinching = false
+        return true
+    }
+
     override fun startActionMode(callback: ActionMode.Callback?, type: Int): ActionMode? =
         super.startActionMode(callback?.let(::SilentActionMode), type)
 
