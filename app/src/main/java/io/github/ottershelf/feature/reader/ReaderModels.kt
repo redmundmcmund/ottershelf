@@ -141,6 +141,20 @@ data class ReaderPrefs(
         val FONTS = listOf(FONT_PUBLISHER, FONT_SERIF, FONT_SANS)
         const val MIN_FONT_SIZE = 12
         const val MAX_FONT_SIZE = 32
+
+        /** How close (in sizes) a pinch must come to [pinchedFontSize]'s home size to settle on it. */
+        const val PINCH_HOME_PULL = 1.0f
+
+        /**
+         * The text size a pinch that began at [start] reads as after scaling the fingers' span by
+         * [scale]. Near [home] (the size the book opened at) it settles on [home], so it's easy to go back to.
+         */
+        fun pinchedFontSize(start: Int, scale: Float, home: Int? = null): Int {
+            if (scale.isNaN() || scale <= 0f) return start
+            val raw = start * scale
+            if (home != null && kotlin.math.abs(raw - home) < PINCH_HOME_PULL) return home
+            return Math.round(raw).coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)
+        }
         const val MIN_LINE_HEIGHT = 1.0
         const val MAX_LINE_HEIGHT = 2.2
         /** Narrow, normal, wide. */
@@ -316,4 +330,11 @@ data class ReaderUiState(
     val activity: Int = 0,
     /** A footnote shown in its sheet over the page (null: none). */
     val footnote: Footnote? = null,
+    /** A pinch changing the text size is under way (null: none). */
+    val pinch: PinchSizes? = null,
+    /** The text size when the book opened on this screen, which a pinch settles back on. */
+    val openedFontSize: Int? = null,
 )
+
+/** A pinch's text sizes: the one the book opened at (or the pinch began at), and now. */
+data class PinchSizes(val from: Int, val to: Int)

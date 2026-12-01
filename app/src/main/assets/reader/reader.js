@@ -73,9 +73,40 @@ function applySettings() {
   else if (!settings.animated && r.hasAttribute('animated')) r.removeAttribute('animated')
   const css = settings.css ?? ''
   if (css !== appliedCSS) {
+    // A pinch sends sizes faster than the page lays them out: while one is laying out, the newest
+    // waits for it and the ones in between are skipped.
+    if (pinching && layingOut) return
     appliedCSS = css
     r.setStyles?.(css)
+    if (!pinching) return
+    layingOut = true
+    afterLayout(r, () => {
+      layingOut = false
+      if ((settings.css ?? '') !== appliedCSS) applySettings()
+    })
   }
+}
+
+// --- Pinching the text size (the app's pinch) --------------------------------------------------
+
+let pinching = false
+// A size sent to the page that it hasn't laid out yet.
+let layingOut = false
+
+window.readerPinch = (on) => { pinching = !!on }
+
+// Runs [then] once the page has laid itself out in new styles: foliate relocates after it does (a
+// change that moves nothing never relocates, hence the time limit).
+function afterLayout(r, then) {
+  let done = false
+  const finish = () => {
+    if (done) return
+    done = true
+    r.removeEventListener('relocate', finish)
+    requestAnimationFrame(then)
+  }
+  r.addEventListener('relocate', finish)
+  setTimeout(finish, 150)
 }
 
 // --- Fixed-layout spreads (the web's fixedLayoutSpread) -----------------------------------------

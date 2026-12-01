@@ -535,15 +535,51 @@ class ReaderViewModel(
         if (after != before) js("readerSettings(${settingsJson(_state.value.prefs)})")
     }
 
-    fun updatePrefs(next: ReaderPrefs) {
+    /** [save]: false while a pinch runs, which saves its last size when it ends. */
+    fun updatePrefs(next: ReaderPrefs, save: Boolean = true) {
         val previous = _state.value.prefs
         if (next == previous) return
         _state.update { it.copy(prefs = next) }
-        viewModelScope.launch { prefsStore.save(next) }
+        if (save) viewModelScope.launch { prefsStore.save(next) }
         // Only what changes the page is sent (the footer's mode doesn't).
         if (ReaderStyles.pageSettings(next, appColors) != ReaderStyles.pageSettings(previous, appColors)) {
             js("readerSettings(${settingsJson(next)})")
         }
+    }
+
+    /** The text size when the current pinch began. */
+    private var pinchStart = 0
+
+    /** Two fingers began a pinch on the page; fixed-layout books have no text size to change. */
+    fun startPinch() {
+        val s = _state.value
+        if (s.fixedLayout || s.loading || s.error != null) return
+        setChromeVisible(false)
+        pinchStart = s.prefs.fontSize
+        _state.update { it.copy(pinch = PinchSizes(it.openedFontSize ?: pinchStart, pinchStart)) }
+        // The page skips sizes it can't lay out as fast as they come.
+        js("readerPinch(true)")
+    }
+
+    /** The text size a pinch whose span is now [scale] times what it began at asks for, when it's a new one. */
+    fun pinchedSize(scale: Float): Int? {
+        val s = _state.value
+        if (s.pinch == null) return null
+        return ReaderPrefs.pinchedFontSize(pinchStart, scale, s.openedFontSize).takeIf { it != s.prefs.fontSize }
+    }
+
+    fun applyPinchedSize(size: Int) {
+        if (_state.value.pinch == null) return
+        _state.update { it.copy(pinch = it.pinch?.copy(to = size)) }
+        updatePrefs(_state.value.prefs.copy(fontSize = size), save = false)
+    }
+
+    fun endPinch() {
+        if (_state.value.pinch == null) return
+        _state.update { it.copy(pinch = null) }
+        js("readerPinch(false)")
+        val prefs = _state.value.prefs
+        if (prefs.fontSize != pinchStart) viewModelScope.launch { prefsStore.save(prefs) }
     }
 
     fun toggleChrome() = setChromeVisible(!_state.value.chromeVisible)
@@ -640,6 +676,7 @@ class ReaderViewModel(
                     toc = opened.toc,
                     title = s.title.ifEmpty { opened.title.orEmpty() },
                     fixedLayout = opened.fixedLayout,
+                    openedFontSize = s.openedFontSize ?: s.prefs.fontSize,
                 )
             }
             onBookShown()
@@ -681,6 +718,7 @@ class ReaderViewModel(
 
         @JavascriptInterface
         fun onToggleUi() = post { toggleChrome() }
+
 
         /** A footnote reference was tapped: its note shows in a sheet, the page stays where it is. */
         @JavascriptInterface
