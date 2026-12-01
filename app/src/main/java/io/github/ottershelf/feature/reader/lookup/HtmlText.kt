@@ -14,7 +14,16 @@ import androidx.compose.ui.text.withStyle
  */
 internal object HtmlText {
 
-    fun toAnnotated(html: String): AnnotatedString {
+    /** [html] on one line. */
+    fun toAnnotated(html: String): AnnotatedString = convert(html, lines = false)
+
+    /**
+     * [html] with its line breaks kept (a glossary entry: `<br>`, blocks and list items start a new
+     * line; a list item starts with a bullet), blank lines dropped.
+     */
+    fun toLines(html: String): AnnotatedString = convert(html, lines = true)
+
+    private fun convert(html: String, lines: Boolean): AnnotatedString {
         val runs = mutableListOf<Run>()
         var bold = 0
         var italic = 0
@@ -62,7 +71,13 @@ internal object HtmlText {
                 name in SKIPPED -> if (!closing && !selfClosing) { flush(); skipping = name }
                 name in BOLD -> { flush(); bold = (bold + if (closing) -1 else 1).coerceAtLeast(0) }
                 name in ITALIC -> { flush(); italic = (italic + if (closing) -1 else 1).coerceAtLeast(0) }
-                name in BREAKS -> text.append(' ')
+                name in BREAKS -> text.append(
+                    when {
+                        !lines -> ' '
+                        name == "li" && !closing -> BULLET
+                        else -> BREAK
+                    },
+                )
             }
         }
         flush()
@@ -77,14 +92,30 @@ internal object HtmlText {
     private fun build(runs: List<Run>): AnnotatedString {
         val builder = AnnotatedString.Builder()
         var lastSpace = true
+        // At the start of a line (nothing written on it yet), and whether it is to start with a bullet.
+        var lineStart = true
+        var bullet = false
         for (run in runs) {
             val collapsed = StringBuilder()
             for (ch in run.text) {
+                if (ch == BREAK || ch == BULLET) {
+                    if (!lineStart) {
+                        if (collapsed.endsWith(' ')) collapsed.setLength(collapsed.length - 1)
+                        collapsed.append('\n')
+                        lineStart = true
+                    }
+                    if (ch == BULLET) bullet = true
+                    lastSpace = true
+                    continue
+                }
                 val space = ch.isWhitespace() || ch.code == 0xA0
                 if (space) {
                     if (!lastSpace) collapsed.append(' ')
                 } else {
+                    if (bullet) collapsed.append("• ")
                     collapsed.append(ch)
+                    lineStart = false
+                    bullet = false
                 }
                 lastSpace = space
             }
@@ -98,9 +129,14 @@ internal object HtmlText {
             if (style == null) builder.append(collapsed.toString()) else builder.withStyle(style) { append(collapsed.toString()) }
         }
         val built = builder.toAnnotatedString()
-        // A trailing space (only ever one) is cut, spans with it.
-        return if (built.text.endsWith(' ')) built.subSequence(0, built.length - 1) else built
+        // A trailing space or line break (only ever one) is cut, spans with it.
+        val end = built.text.trimEnd(' ', '\n').length
+        return if (end < built.length) built.subSequence(0, end) else built
     }
+
+    /** A line break and a list item's start, in [convert]'s text until [build] lays the lines out. */
+    private const val BREAK = ' '
+    private const val BULLET = ' '
 
     private val SKIPPED = setOf("style", "script", "noscript", "template")
     private val BOLD = setOf("b", "strong")

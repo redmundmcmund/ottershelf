@@ -14,6 +14,7 @@ texts of the licences for code bundled in the app's assets and native libraries 
 | OkHttp, Okio | Gradle dependency | Apache-2.0 |
 | Coil | Gradle dependency | Apache-2.0 |
 | Telephoto | Gradle dependency | Apache-2.0 |
+| XZ for Java 1.10 (Lasse Collin, Igor Pavlov): unpacking FreeDict's dictionary downloads | Gradle dependency (`org.tukaani:xz`, Maven Central) | 0BSD |
 | zxing-cpp 3.1.1 (Axel Waggershauser, Nu-book Inc., ZXing authors): the ISBN barcode reader | Gradle dependency (`io.github.zxing-cpp:android`, Maven Central), native `libzxingcpp_android.so` | Apache-2.0 |
 | Tesseract OCR 5.5.1 (Google Inc., the Tesseract contributors): the quotes' page reading | through Tesseract4Android, native `libtesseract.so` | Apache-2.0 |
 | Tesseract4Android 4.9.0 (Adaptech s.r.o., Robert Pösel; from tess-two, Robert Theis and Google Inc.) | Gradle dependency (`cz.adaptech.tesseract4android:tesseract4android`, JitPack) | Apache-2.0 |

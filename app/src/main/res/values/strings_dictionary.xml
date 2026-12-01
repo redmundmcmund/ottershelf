@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by feature.dictionary: Settings > Dictionaries (offline dictionaries for Look up). -->
+<resources>
+    <!-- The Settings row, and the screen's title. -->
+    <string name="dictionary_settings_row">Dictionaries</string>
+    <string name="dictionary_title">Dictionaries</string>
+
+    <string name="dictionary_group_lookup">Look up</string>
+    <string name="dictionary_online">Look up online</string>
+
+    <string name="dictionary_group_installed">On this phone</string>
+    <string name="dictionary_none">No dictionaries on this phone.</string>
+    <!-- %1$s: how many words ("12,345 words"), %2$s: its size on the phone ("38 MB"). -->
+    <string name="dictionary_installed_summary">%1$s · %2$s</string>
+    <plurals name="dictionary_words">
+        <item quantity="one">%s word</item>
+        <item quantity="other">%s words</item>
+    </plurals>
+
+    <string name="dictionary_group_add">Add</string>
+    <string name="dictionary_wiktionary">Wiktionary</string>
+    <string name="dictionary_freedict">FreeDict</string>
+    <string name="dictionary_import">Import StarDict files</string>
+    <string name="dictionary_imported">Imported dictionary</string>
+
+    <!-- A download under way: %1$d is the percentage. -->
+    <string name="dictionary_downloading">Downloading %1$d%%</string>
+    <string name="dictionary_downloading_unknown">Downloading…</string>
+    <string name="dictionary_installing">Installing…</string>
+
+    <string name="dictionary_failed_network">Download failed.</string>
+    <string name="dictionary_failed_damaged">The download was damaged.</string>
+    <string name="dictionary_failed_storage">Not enough storage.</string>
+    <string name="dictionary_failed_no_dictionary">No StarDict dictionary in those files.</string>
+    <string name="dictionary_failed_unsupported">This kind of archive isn\'t supported.</string>
+    <string name="dictionary_failed_other">Couldn\'t install the dictionary.</string>
+    <string name="dictionary_dismiss">Dismiss</string>
+
+    <!-- %1$s: the dictionary's name. -->
+    <string name="dictionary_delete_title">Delete %1$s?</string>
+    <string name="dictionary_delete">Delete</string>
+
+    <!-- The catalog screens (Wiktionary, FreeDict). -->
+    <string name="dictionary_search">Search languages</string>
+    <string name="dictionary_catalog_failed">Couldn\'t load the list.</string>
+    <string name="dictionary_catalog_empty">No matching dictionaries.</string>
+    <string name="dictionary_download">Download</string>
+    <string name="dictionary_installed">Installed</string>
+    <!-- %1$s: words ("12,345 words"), %2$s: download size ("38 MB"). -->
+    <string name="dictionary_catalog_summary">%1$s · %2$s</string>
+    <!-- Attribution and licences of the downloads (legal text). -->
+    <string name="dictionary_wiktionary_license">Definitions from Wiktionary, CC BY-SA 4.0, extracted by kaikki.org.</string>
+    <string name="dictionary_freedict_license">Dictionaries from the FreeDict project, under the GPL and other free licences.</string>
+</resources>

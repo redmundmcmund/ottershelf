@@ -57,6 +57,7 @@ import io.github.ottershelf.core.tracking.TrackingRemote
 import io.github.ottershelf.core.tracking.TrackingRepository
 import io.github.ottershelf.core.tracking.TrackingScheduler
 import io.github.ottershelf.feature.comics.ComicImages
+import io.github.ottershelf.feature.dictionary.Dictionaries
 import io.github.ottershelf.feature.pdf.PdfFiles
 import io.github.ottershelf.feature.reader.annotations.ReaderNotesScheduler
 import io.github.ottershelf.ui.icons.Lucide
@@ -190,6 +191,9 @@ class AppContainer(private val app: Application, private val tokenCipher: TokenC
 
     /** Device settings (see core.settings.SettingsStore for how features add keys). */
     val settings: DataStore<Preferences> get() = app.settingsDataStore
+
+    /** The dictionaries on the phone for Look up, and their downloads (Settings > Dictionaries). */
+    val dictionaries: Dictionaries by lazy { Dictionaries(app, appScope, settings) }
 
     // --- readers (ARCHITECTURE.md, "Readers") ----------------------------------------------------
 

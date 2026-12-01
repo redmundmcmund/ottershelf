@@ -1,0 +1,67 @@
+# Builds the offline Wiktionary packs (tools/dictionary-packs) from kaikki.org's extracts and
+# publishes them, with index.json, as assets of the `dictionaries` release, where the app's
+# Settings > Dictionaries > Wiktionary finds them. Run it by hand (Actions > Dictionary packs);
+# the packs are replaced in place, so the app's download links stay the same.
+name: Dictionary packs
+
+on:
+  workflow_dispatch:
+    inputs:
+      languages:
+        description: "Languages to build, comma separated (empty: every one in languages.txt)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: dictionary-packs
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 360
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: dictionaries
+      # Passed through the environment, never pasted into the script.
+      LANGUAGES: ${{ inputs.languages }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Make sure the release exists
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --prerelease \
+            --title "Offline dictionaries" \
+            --notes "Wiktionary packs for Ottershelf's offline Look up. Wiktionary content is available under CC BY-SA 4.0 and the GFDL; extracted by kaikki.org (wiktextract)."
+
+      - name: Build and upload the packs
+        run: |
+          set -euo pipefail
+          mkdir -p out
+          # The packs already published, so a partial run keeps the others in index.json.
+          gh release download "$TAG" --pattern index.json --dir out 2>/dev/null || echo '{"format":1,"packs":[]}' > out/index.json
+          if [ -n "$LANGUAGES" ]; then
+            echo "$LANGUAGES" | tr ',' '\n' | sed 's/^ *//;s/ *$//' | grep -v '^$' > wanted.txt
+          else
+            grep -v '^#' tools/dictionary-packs/languages.txt | grep -v '^ *$' > wanted.txt
+          fi
+          while IFS= read -r language; do
+            echo "::group::$language"
+            work="build/$(echo "$language" | tr ' ' '_')"
+            mkdir -p "$work"
+            python tools/dictionary-packs/build_pack.py "$language" "$work" > "$work/pack.json"
+            file=$(python -c 'import json,sys; print(json.load(open(sys.argv[1]))["file"])' "$work/pack.json")
+            gh release upload "$TAG" "$work/$file" --clobber
+            python tools/dictionary-packs/update_index.py out/index.json "$work/pack.json" \
+              "https://github.com/${{ github.repository }}/releases/download/$TAG/$file"
+            rm -rf "$work"
+            echo "::endgroup::"
+          done < wanted.txt
+          gh release upload "$TAG" out/index.json --clobber

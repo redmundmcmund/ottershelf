@@ -63,6 +63,7 @@ internal val COMPONENTS = listOf(
     Component("OkHttp", "Apache-2.0", APACHE_URL),
     Component("Coil", "Apache-2.0", APACHE_URL),
     Component("Telephoto", "Apache-2.0", APACHE_URL),
+    Component("XZ for Java", "0BSD", "https://github.com/tukaani-project/xz-java/blob/master/COPYING"),
     Component("zxing-cpp", "Apache-2.0", "https://github.com/zxing-cpp/zxing-cpp/blob/master/LICENSE"),
     Component("Tesseract OCR and tessdata_fast", "Apache-2.0", "https://github.com/tesseract-ocr/tesseract/blob/main/LICENSE"),
     Component("Tesseract4Android (Adaptech)", "Apache-2.0", "https://github.com/adaptech-cz/Tesseract4Android/blob/master/LICENSE"),

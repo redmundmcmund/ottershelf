@@ -45,7 +45,11 @@ class LookupViewModel internal constructor(
 ) : ViewModel() {
 
     constructor(container: AppContainer, bookId: Long, appContext: Context) : this(
-        repository = LookupRepository(OkHttpWikimediaRemote()),
+        repository = LookupRepository(
+            OkHttpWikimediaRemote(),
+            container.dictionaries.lookupSource,
+            online = { container.dictionaries.onlineLookup.value },
+        ),
         bookLanguage = { readBookLanguage(container, bookId) },
         installedApps = { TextApps.query(appContext) },
         online = container.online,
@@ -89,6 +93,7 @@ class LookupViewModel internal constructor(
         val words = LookupText.wordCount(text)
         val dictionary = words <= LookupText.MAX_DICTIONARY_WORDS
         val wikipedia = words <= LookupText.MAX_WIKIPEDIA_WORDS
+        val wikipediaOff = wikipedia && !repository.wikipediaAllowed()
         generation++
         dictionaryJob?.cancel()
         wikipediaJob?.cancel()
@@ -98,11 +103,15 @@ class LookupViewModel internal constructor(
             showDictionary = dictionary,
             tab = if (dictionary) LookupTab.Dictionary else LookupTab.Wikipedia,
             dictionary = if (dictionary) LookupPart.Loading else LookupPart.Skipped,
-            wikipedia = if (wikipedia) LookupPart.Loading else LookupPart.Skipped,
+            wikipedia = when {
+                wikipediaOff -> LookupPart.Off
+                wikipedia -> LookupPart.Loading
+                else -> LookupPart.Skipped
+            },
             apps = apps.orEmpty(),
             wikipediaLang = language?.let(LookupText::wikipediaLanguage) ?: "en",
         )
-        load(dictionary = dictionary, wikipedia = wikipedia)
+        load(dictionary = dictionary, wikipedia = wikipedia && !wikipediaOff)
         loadApps()
     }
 

@@ -4,14 +4,28 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.text.AnnotatedString
 
-/** A dictionary answer: the Wiktionary page found and its definitions, book language first. */
+/**
+ * A dictionary answer: the Wiktionary page found (online, or in a pack on the phone) and its
+ * definitions, book language first, then what the glossaries on the phone have for the word.
+ */
 @Immutable
 data class DictionaryResult(
     /** The page that answered (`serendipity` for a selected `Serendipity,`). */
     val word: String,
     val sections: List<LanguageSection>,
-    /** The page on en.wiktionary.org, at the first section's language. */
-    val url: String,
+    /** The page on en.wiktionary.org, at the first section's language; null when only glossaries answered. */
+    val url: String?,
+    val glossaries: List<GlossaryEntry> = emptyList(),
+)
+
+/** One entry of a glossary on the phone (a FreeDict or imported StarDict dictionary). */
+@Immutable
+data class GlossaryEntry(
+    /** The dictionary's name (`French-English FreeDict Dictionary`). */
+    val dictionary: String,
+    val headword: String,
+    /** Its text, one line per meaning. */
+    val text: AnnotatedString,
 )
 
 /** One language's part of the page (`French`, then `English` in a French book). */
@@ -73,6 +87,8 @@ sealed interface LookupPart<out T> {
     data class Failed(val offline: Boolean) : LookupPart<Nothing>
     /** Too many words to look up (nothing was sent). */
     data object Skipped : LookupPart<Nothing>
+    /** Online look up is off (Settings > Dictionaries), and this part only exists online. */
+    data object Off : LookupPart<Nothing>
 }
 
 enum class LookupTab { Dictionary, Wikipedia }
