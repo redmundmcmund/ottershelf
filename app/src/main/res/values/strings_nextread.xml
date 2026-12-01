@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Owned by feature.nextread: picking the next book from Want to read when the user finishes one (the finish celebration's card, its list and the cover wheel). -->
+<resources>
+    <!-- Eyebrow over the Want to read card on the finish celebration. -->
+    <string name="nextread_eyebrow">Your next read</string>
+    <!-- How many books are on the user's Want to read list. -->
+    <plurals name="nextread_count">
+        <item quantity="one">%d on Want to read</item>
+        <item quantity="other">%d on Want to read</item>
+    </plurals>
+    <!-- Opens the cover wheel. -->
+    <string name="nextread_spin">Spin</string>
+    <string name="nextread_spin_again">Spin again</string>
+    <!-- Opens the whole Want to read list to pick from. -->
+    <string name="nextread_choose">Choose</string>
+    <string name="nextread_sheet_title">Want to read</string>
+    <string name="nextread_read">Read</string>
+    <string name="nextread_details">Details</string>
+    <string name="nextread_untitled">Untitled</string>
+    <string name="nextread_close">Close</string>
+    <!-- Accessibility: %1$s is a book's title. -->
+    <string name="nextread_details_desc">Open %1$s</string>
+    <!-- Accessibility: the wheel; %1$d is how many covers are on it. -->
+    <plurals name="nextread_wheel_desc">
+        <item quantity="one">Wheel of %1$d cover</item>
+        <item quantity="other">Wheel of %1$d covers</item>
+    </plurals>
+</resources>
