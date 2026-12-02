@@ -37,10 +37,23 @@ interface WikimediaRemote {
  * **Wikipedia**: the page summary in the book language's Wikipedia when it has one, then English;
  * a missing title is searched for, and taken only when the hit has the same title but for case.
  *
+ * **On the phone** ([offline], Settings > Dictionaries): the Wiktionary packs are asked first, by
+ * the same rules (a pack answers as the page would, in its language). Their answer is taken when it
+ * has the book's language (or the book is English); otherwise Wiktionary online may know more, and
+ * is asked when [online] allows it, the packs' answer kept if it finds nothing or fails (not
+ * remembered then). The glossaries (FreeDict, imported StarDict) add their entries for the term,
+ * its lower case or its inflections, under the definitions; with only those, they are the answer.
+ * With [online] off nothing is sent to Wikimedia: Wikipedia answers nothing.
+ *
  * Call it off the main thread: Wikimedia's answers are parsed where it runs, and the page for a
  * common word (`set`, `run`) is large.
  */
-internal class LookupRepository(private val remote: WikimediaRemote) {
+internal class LookupRepository(
+    private val remote: WikimediaRemote,
+    private val offline: OfflineDictionaries = OfflineDictionaries.None,
+    /** Whether Wiktionary and Wikipedia may be asked (Settings > Dictionaries > Look up online). */
+    private val online: () -> Boolean = { true },
+) {
 
     private class Cached<T>(val value: T?)
 
@@ -51,16 +64,20 @@ internal class LookupRepository(private val remote: WikimediaRemote) {
     /** The dictionary answer for [term] ([LookupText.clean]ed) in a [bookLang] book; null: not found. */
     suspend fun dictionary(term: String, bookLang: String): DictionaryResult? {
         if (term.isBlank()) return null
-        val key = "$bookLang|$term"
+        val allowOnline = online()
+        val key = "$bookLang|$term|${offline.generation}|$allowOnline"
         dictionaryCache[key]?.let { return it.value }
-        val found = findDefinitions(term, bookLang)
+        val found = findAnywhere(term, bookLang, allowOnline)
         if (found.complete) dictionaryCache[key] = Cached(found.result)
         return found.result
     }
 
+    /** Whether Wikipedia may be asked (the sheet shows its part as off when not). */
+    fun wikipediaAllowed(): Boolean = online()
+
     /** The Wikipedia summary for [term]; null: no article. */
     suspend fun wikipedia(term: String, bookLang: String): WikiSummary? {
-        if (term.isBlank()) return null
+        if (term.isBlank() || !online()) return null
         val key = "$bookLang|$term"
         wikipediaCache[key]?.let { return it.value }
         return findArticle(term, bookLang).also { wikipediaCache[key] = Cached(it) }
@@ -75,7 +92,38 @@ internal class LookupRepository(private val remote: WikimediaRemote) {
     /** An answer (null: not found); [complete] when no request it depended on failed, so it can be remembered. */
     private class Found(val result: DictionaryResult?, val complete: Boolean)
 
-    private suspend fun findDefinitions(term: String, bookLang: String): Found {
+    private suspend fun findAnywhere(term: String, bookLang: String, allowOnline: Boolean): Found {
+        val local = if (offline.hasDefinitions) findDefinitions(term, bookLang, ::localPage) else null
+        val glossaries = offline.glossaries(glossaryWords(term), bookLang)
+        var found = local?.takeIf { it.result != null }
+        val enough = found?.result?.let { r -> bookLang == "en" || r.sections.any { WikimediaParsing.inLanguage(it, bookLang) } } ?: false
+        if (!enough && allowOnline) {
+            try {
+                val asked = findDefinitions(term, bookLang, ::remotePage)
+                if (asked.result != null || found == null) found = asked
+            } catch (e: IOException) {
+                // Offline: what the phone has is shown, but not remembered (Wiktionary may have more).
+                if (found == null && glossaries.isEmpty()) throw e
+                found = Found(found?.result, complete = false)
+            }
+        }
+        val definitions = found?.result
+        val complete = found?.complete ?: true
+        if (definitions == null && glossaries.isEmpty()) return Found(null, complete)
+        val result = definitions?.copy(glossaries = glossaries)
+            ?: DictionaryResult(glossaries.first().headword, emptyList(), url = null, glossaries = glossaries)
+        return Found(result, complete)
+    }
+
+    /** The words a glossary is asked for: the term, its lower case, a single word's inflections. */
+    private fun glossaryWords(term: String): List<String> = buildList {
+        add(term)
+        val lower = term.lowercase()
+        if (lower != term) add(lower)
+        if (' ' !in term) addAll(LookupText.inflections(lower).take(MAX_INFLECTIONS))
+    }.distinct()
+
+    private suspend fun findDefinitions(term: String, bookLang: String, pageOf: suspend (String) -> Page?): Found {
         val lower = term.lowercase()
         val stages = buildList {
             add(listOfNotNull(term, lower.takeIf { it != term }))
@@ -86,7 +134,7 @@ internal class LookupRepository(private val remote: WikimediaRemote) {
         var failure: IOException? = null
         for (stage in stages) {
             if (stage.isEmpty()) continue
-            val results = coroutineScope { stage.map { word -> async { attempt { page(word) } } }.awaitAll() }
+            val results = coroutineScope { stage.map { word -> async { attempt { pageOf(word) } } }.awaitAll() }
             for (r in results) {
                 val page = r.getOrElse { e ->
                     if (failure == null) failure = e as? IOException ?: IOException(e)
@@ -94,7 +142,7 @@ internal class LookupRepository(private val remote: WikimediaRemote) {
                 } ?: continue
                 when (strength(page, bookLang, term, lower)) {
                     // An earlier word that failed might have been the answer, or its proper noun.
-                    Strength.Strong -> return build(page, bookLang, properNouns, complete = failure == null)
+                    Strength.Strong -> return build(page, bookLang, properNouns, complete = failure == null, pageOf)
                     Strength.ProperOnly -> {
                         if (properNouns == null) properNouns = page
                         if (fallback == null) fallback = page
@@ -109,7 +157,7 @@ internal class LookupRepository(private val remote: WikimediaRemote) {
         // A word asked for failed: the proper noun or other language found instead may not be the
         // answer (`chat` timed out, `Chat` is a surname), so say it failed and offer Retry.
         failure?.let { throw it }
-        fallback?.let { return build(it, bookLang, null, complete = true) }
+        fallback?.let { return build(it, bookLang, null, complete = true, pageOf) }
         return Found(null, complete = true)
     }
 
@@ -120,13 +168,13 @@ internal class LookupRepository(private val remote: WikimediaRemote) {
         return if (onlyProper && page.word == term && lower != term) Strength.ProperOnly else Strength.Strong
     }
 
-    private suspend fun build(page: Page, bookLang: String, properNouns: Page?, complete: Boolean): Found {
+    private suspend fun build(page: Page, bookLang: String, properNouns: Page?, complete: Boolean, pageOf: suspend (String) -> Page?): Found {
         val preferred = WikimediaParsing.preferred(page.sections, bookLang)
         var sections = preferred.ifEmpty { page.sections.take(MAX_OTHER_LANGUAGES) }
         if (properNouns != null && properNouns !== page) {
             sections = append(sections, WikimediaParsing.preferred(properNouns.sections, bookLang))
         }
-        val (withForms, formsComplete) = withFormsOf(page.word, sections)
+        val (withForms, formsComplete) = withFormsOf(page.word, sections, pageOf)
         val result = DictionaryResult(page.word, withForms, Urls.wiktionaryPage(page.word, withForms.firstOrNull()?.language).toString())
         return Found(result, complete && formsComplete)
     }
@@ -147,13 +195,17 @@ internal class LookupRepository(private val remote: WikimediaRemote) {
      * one that fails or has no page is left out. Second: false when one failed (so the answer is
      * shown without it, but not remembered).
      */
-    private suspend fun withFormsOf(word: String, sections: List<LanguageSection>): Pair<List<LanguageSection>, Boolean> {
+    private suspend fun withFormsOf(
+        word: String,
+        sections: List<LanguageSection>,
+        pageOf: suspend (String) -> Page?,
+    ): Pair<List<LanguageSection>, Boolean> {
         val wanted = sections.flatMap { s -> s.blocks.mapNotNull { b -> b.senses.firstOrNull()?.formOf?.let { s.language to it } } }
             .filter { (_, lemma) -> !lemma.equals(word, ignoreCase = true) }
             .distinctBy { (_, lemma) -> lemma.lowercase() }
             .take(MAX_FORMS_OF)
         if (wanted.isEmpty()) return sections to true
-        val found = coroutineScope { wanted.map { (_, lemma) -> async { attempt { page(lemma) } } }.awaitAll() }
+        val found = coroutineScope { wanted.map { (_, lemma) -> async { attempt { pageOf(lemma) } } }.awaitAll() }
         val extra = wanted.zip(found).mapNotNull { (want, result) ->
             val (language, _) = want
             result.getOrNull()?.sections?.firstOrNull { it.language == language }?.let { it.copy(blocks = it.blocks.take(MAX_FORM_BLOCKS)) }
@@ -161,7 +213,8 @@ internal class LookupRepository(private val remote: WikimediaRemote) {
         return append(sections, extra) to found.none { it.isFailure }
     }
 
-    private suspend fun page(word: String): Page? {
+    /** Wiktionary's page for [word], online (remembered, found or not). */
+    private suspend fun remotePage(word: String): Page? {
         pages[word]?.let { return it.value }
         val body = remote.get(Urls.definition(word))
         val page = body?.let { WikimediaParsing.sections(WikimediaParsing.definitions(it), word) }
@@ -170,6 +223,13 @@ internal class LookupRepository(private val remote: WikimediaRemote) {
         pages[word] = Cached(page)
         return page
     }
+
+    /** The packs' "page" for [word]: what each has for it, as its language's section. */
+    private fun localPage(word: String): Page? =
+        offline.definitions(word).takeIf { it.isNotEmpty() }
+            ?.let { WikimediaParsing.sections(it, word) }
+            ?.takeIf { it.isNotEmpty() }
+            ?.let { Page(word, it) }
 
     // --- Wikipedia -------------------------------------------------------------------------------
 

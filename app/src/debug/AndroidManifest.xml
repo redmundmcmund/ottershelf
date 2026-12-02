@@ -18,5 +18,13 @@
             android:name="androidx.activity.ComponentActivity"
             android:exported="false"
             tools:replace="android:exported" />
+
+        <!-- The next-read card and cover wheel on their own, with the user's Want to read list, for
+             trying the wheel without finishing a book. Reads only. adb's shell holds DUMP, apps
+             don't, so only `adb shell am start` opens it. -->
+        <activity
+            android:name="io.github.ottershelf.devtools.WheelPreviewActivity"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
     </application>
 </manifest>

@@ -59,6 +59,7 @@ fun SettingsScreen(navigator: AppNavigator) {
         onOpenGoals = { navigator.navigate(Route.ReadingGoals) },
         onOpenAbout = { navigator.navigate(Route.About) },
         onOpenBookmoryImport = { navigator.navigate(Route.BookmoryImport) },
+        onOpenDictionaries = { navigator.navigate(Route.Dictionaries) },
         onNextInSeries = viewModel::setNextInSeries,
         onKeepOnOpen = viewModel::setKeepOnOpen,
         onFullEditing = viewModel::setFullEditing,
@@ -69,7 +70,7 @@ fun SettingsScreen(navigator: AppNavigator) {
 /**
  * A pushed screen in the Nexus style (the toolbar of activity_books.xml over the page) with the
  * web's settings cards: who is signed in, Display > Appearance, Reading > goals and the next-in-series
- * switch, Offline > keep books on this device, Import > from Bookmory (feature.bookmory), Account > Sign out, About (the notices BookOrbit requires: AboutScreen), and the app's
+ * switch and Dictionaries (feature.dictionary), Offline > keep books on this device, Import > from Bookmory (feature.bookmory), Account > Sign out, About (the notices BookOrbit requires: AboutScreen), and the app's
  * badge, name, version and "Powered by BookOrbit" at the bottom.
  */
 @Composable
@@ -80,6 +81,7 @@ fun SettingsContent(
     onOpenGoals: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
     onOpenBookmoryImport: () -> Unit = {},
+    onOpenDictionaries: () -> Unit = {},
     onNextInSeries: (Boolean) -> Unit = {},
     onKeepOnOpen: (Boolean) -> Unit = {},
     onFullEditing: (Boolean) -> Unit = {},
@@ -142,6 +144,13 @@ fun SettingsContent(
                             summary = null,
                             checked = state.nextInSeries,
                             onChange = onNextInSeries,
+                        )
+                        SettingsDivider()
+                        SettingsNavRow(
+                            icon = "BookA",
+                            title = stringResource(R.string.dictionary_settings_row),
+                            summary = null,
+                            onClick = onOpenDictionaries,
                         )
                     }
                 }

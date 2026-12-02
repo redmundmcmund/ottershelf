@@ -101,10 +101,13 @@ import io.github.ottershelf.core.model.BookDetail
 import io.github.ottershelf.core.model.ReadStatus
 import io.github.ottershelf.core.model.formatSeriesIndex
 import io.github.ottershelf.feature.collections.CollectionPrompt
+import io.github.ottershelf.feature.nextread.NextReadCard
+import io.github.ottershelf.feature.nextread.rememberNextRead
 import io.github.ottershelf.feature.notes.BookHighlightsSection
 import io.github.ottershelf.feature.quotes.QuoteButtons
 import io.github.ottershelf.feature.seriesnext.NextInSeriesCard
 import io.github.ottershelf.feature.seriesnext.NextInSeriesRow
+import io.github.ottershelf.feature.seriesnext.SeriesNextState
 import io.github.ottershelf.feature.seriesnext.rememberSeriesNext
 import io.github.ottershelf.ui.components.BookCoverPlaceholder
 import io.github.ottershelf.ui.components.FittedCoverImage
@@ -224,6 +227,8 @@ fun BookDetailScreen(route: Route.BookDetail, navigator: AppNavigator) {
     val cover = rememberDetailCover(state.thumb)
     // The next book in the series, once the user has finished this one (feature.seriesnext).
     val seriesNext = rememberSeriesNext(route.bookId, state.book, state.status, finishing = tracking.celebration != null)
+    // The Want to read list to pick the next book from, on the finish celebration (feature.nextread).
+    val nextRead = rememberNextRead(route.bookId, active = tracking.celebration is CelebrationStep.Done)
     val askNotifications = rememberNotificationPermissionRequest()
     var dialog by rememberSaveable { mutableStateOf<DownloadAction?>(null) }
     val start = {
@@ -287,7 +292,14 @@ fun BookDetailScreen(route: Route.BookDetail, navigator: AppNavigator) {
                     trackingActions.celebrationLeave()
                     route?.let(navigator::navigate)
                 }
-                NextInSeriesCard(seriesNext.state, onRead = { open(seriesNext.readRoute()) }, onDetails = { open(seriesNext.detailsRoute()) })
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    NextInSeriesCard(seriesNext.state, onRead = { open(seriesNext.readRoute()) }, onDetails = { open(seriesNext.detailsRoute()) })
+                    NextReadCard(
+                        nextRead,
+                        onOpen = { open(it) },
+                        modifier = if (seriesNext.state is SeriesNextState.Hidden) Modifier else Modifier.padding(top = 12.dp),
+                    )
+                }
             }
         }
     }

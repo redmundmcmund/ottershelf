@@ -29,6 +29,8 @@
     <string name="reader_lookup_failed_dictionary">Couldn\'t reach Wiktionary.</string>
     <string name="reader_lookup_failed_wikipedia">Couldn\'t reach Wikipedia.</string>
     <string name="reader_lookup_apps_still_work">The apps below still work.</string>
+    <!-- Settings > Dictionaries > Look up online is off. -->
+    <string name="reader_lookup_online_off">Online look up is off.</string>
 
     <!-- More than twelve words: nothing is sent to Wikipedia. -->
     <string name="reader_lookup_too_long">Select a word or a name to look it up.</string>

@@ -221,7 +221,7 @@ private fun LookupTabs(tab: LookupTab, onTab: (LookupTab) -> Unit) {
 @Composable
 private fun ColumnScope.DictionaryPane(state: LookupUiState, actions: LookupActions) {
     when (val part = state.dictionary) {
-        LookupPart.Loading, LookupPart.Skipped -> LoadingCard()
+        LookupPart.Loading, LookupPart.Skipped, LookupPart.Off -> LoadingCard()
         is LookupPart.Failed -> FailedState(part.offline, stringResource(R.string.reader_lookup_failed_dictionary), state.apps.isNotEmpty(), actions.onRetry)
         LookupPart.NotFound -> EmptyState(
             message = stringResource(R.string.reader_lookup_no_definition, state.term),
@@ -260,7 +260,47 @@ private fun Dictionary(result: DictionaryResult, term: String, actions: LookupAc
         if (index > 0) Spacer(Modifier.height(10.dp))
         LanguageCard(section, first = result.word)
     }
-    LinkRow(stringResource(R.string.reader_lookup_open_wiktionary), "en.wiktionary.org") { actions.onOpenLink(result.url) }
+    result.glossaries.forEachIndexed { index, entry ->
+        if (index > 0 || result.sections.isNotEmpty()) Spacer(Modifier.height(10.dp))
+        GlossaryCard(entry, term)
+    }
+    result.url?.let { url ->
+        LinkRow(stringResource(R.string.reader_lookup_open_wiktionary), "en.wiktionary.org") { actions.onOpenLink(url) }
+    }
+}
+
+/** A glossary's entry (FreeDict, an imported StarDict dictionary): its name, then the entry's lines. */
+@Composable
+private fun GlossaryCard(entry: GlossaryEntry, term: String) {
+    val colors = OttershelfTheme.colors
+    DashCard(
+        modifier = Modifier.fillMaxWidth(),
+        containerColor = colors.cardRow,
+        borderColor = colors.border,
+        shape = RoundedCornerShape(OttershelfTheme.radii.lg),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp),
+    ) {
+        Text(
+            entry.dictionary,
+            modifier = Modifier.semantics { heading() },
+            style = MaterialTheme.typography.titleSmall.copy(fontSize = 14.sp, fontWeight = FontWeight.SemiBold),
+            color = colors.foreground,
+        )
+        if (!entry.headword.equals(term, ignoreCase = true)) {
+            Text(
+                entry.headword,
+                modifier = Modifier.padding(top = 6.dp),
+                style = MaterialTheme.typography.headlineSmall.copy(fontSize = 17.sp),
+                color = colors.foreground,
+            )
+        }
+        Text(
+            entry.text,
+            modifier = Modifier.padding(top = 6.dp),
+            style = MaterialTheme.typography.bodyMedium.copy(fontSize = 15.sp, lineHeight = 22.sp),
+            color = colors.foreground,
+        )
+    }
 }
 
 @Composable
@@ -349,6 +389,11 @@ private fun SenseBlockView(block: SenseBlock) {
 private fun ColumnScope.WikipediaPane(state: LookupUiState, actions: LookupActions) {
     when (val part = state.wikipedia) {
         LookupPart.Loading -> LoadingCard(image = true)
+        LookupPart.Off -> EmptyState(
+            message = stringResource(R.string.reader_lookup_online_off),
+            icon = "CloudOff",
+            modifier = Modifier.fillMaxWidth().padding(top = 16.dp),
+        )
         LookupPart.Skipped -> EmptyState(
             message = stringResource(if (state.apps.isEmpty()) R.string.reader_lookup_too_long else R.string.reader_lookup_too_long_apps),
             icon = "TextQuote",

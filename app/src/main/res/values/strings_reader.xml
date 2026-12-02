@@ -48,6 +48,7 @@
     <string name="reader_theme_black">Black</string>
     <string name="reader_text_size">Text size</string>
     <string name="reader_text_size_value">%1$dpx</string>
+    <string name="reader_pinch_sizes">%1$dpx → %2$dpx</string>
     <string name="reader_smaller">Smaller text</string>
     <string name="reader_larger">Larger text</string>
     <string name="reader_line_spacing">Line spacing</string>

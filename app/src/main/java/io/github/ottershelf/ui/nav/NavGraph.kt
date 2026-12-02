@@ -30,6 +30,8 @@ import io.github.ottershelf.feature.reader.ReaderScreen
 import io.github.ottershelf.feature.requests.RequestPrefill
 import io.github.ottershelf.feature.requests.RequestsScreen
 import io.github.ottershelf.feature.scan.ScanScreen
+import io.github.ottershelf.feature.dictionary.DictionariesScreen
+import io.github.ottershelf.feature.dictionary.DictionaryCatalogScreen
 import io.github.ottershelf.feature.settings.AboutScreen
 import io.github.ottershelf.feature.settings.AppearanceScreen
 import io.github.ottershelf.feature.settings.SettingsScreen
@@ -78,6 +80,8 @@ internal fun RouteContent(route: Route, navigator: AppNavigator, chrome: RootChr
         Route.Appearance -> AppearanceScreen(navigator)
         Route.About -> AboutScreen(navigator)
         Route.BookmoryImport -> BookmoryImportScreen(navigator)
+        Route.Dictionaries -> DictionariesScreen(navigator)
+        is Route.DictionaryCatalog -> DictionaryCatalogScreen(route, navigator)
         Route.Calendar -> Root(route, chrome) { CalendarScreen(navigator, it) }
         Route.History -> Root(route, chrome) { HistoryScreen(navigator, it) }
         is Route.Day -> DayScreen(route, navigator)

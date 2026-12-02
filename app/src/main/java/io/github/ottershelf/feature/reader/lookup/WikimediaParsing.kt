@@ -115,7 +115,7 @@ internal object WikimediaParsing {
     }
 
     /** Whether [section] is in the [bookLang] book's language ([LookupText.language]'s code). */
-    private fun inLanguage(section: LanguageSection, bookLang: String): Boolean {
+    fun inLanguage(section: LanguageSection, bookLang: String): Boolean {
         if (section.code == bookLang) return true
         val same = SAME_LANGUAGE[bookLang] ?: return false
         return section.code in same.codes || same.names.any { it.equals(section.language, ignoreCase = true) }

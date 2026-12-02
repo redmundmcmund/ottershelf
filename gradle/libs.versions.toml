@@ -26,6 +26,8 @@ tesseract4android = "4.9.0"
 zxingCpp = "3.1.1"
 # Comics: pinch and double-tap zoom with subsampling for large pages (Coil 3 integration).
 telephoto = "0.19.0"
+# Offline dictionaries (feature.dictionary): FreeDict's .tar.xz downloads (XZ for Java, 0BSD).
+xz = "1.10"
 # Tests
 junit = "4.13.2"
 robolectric = "4.17"
@@ -72,6 +74,7 @@ androidx-datastore-preferences = { group = "androidx.datastore", name = "datasto
 
 coil-compose = { group = "io.coil-kt.coil3", name = "coil-compose", version.ref = "coil" }
 coil-network-okhttp = { group = "io.coil-kt.coil3", name = "coil-network-okhttp", version.ref = "coil" }
+xz = { group = "org.tukaani", name = "xz", version.ref = "xz" }
 telephoto-zoomable-image-coil3 = { group = "me.saket.telephoto", name = "zoomable-image-coil3", version.ref = "telephoto" }
 okhttp = { group = "com.squareup.okhttp3", name = "okhttp", version.ref = "okhttp" }
 okhttp-mockwebserver = { group = "com.squareup.okhttp3", name = "mockwebserver3", version.ref = "okhttp" }

@@ -1,6 +1,6 @@
 # Ottershelf privacy policy
 
-Effective date: 2026-11-05
+Effective date: 2026-12-01
 
 This policy describes how the Ottershelf Android app (package `io.github.ottershelf`) handles
 information. Ottershelf is an open-source reading app for self-hosted BookOrbit servers, published
@@ -11,8 +11,9 @@ by the Ottershelf project. Its source code is available at
 
 - Ottershelf does not send any information to the Ottershelf project. The project operates no
   servers for the app and receives no data from it.
-- The app connects only to the BookOrbit server whose address you enter, and, only when you tap
-  **Look up** on text selected in a book, to Wiktionary and Wikipedia.
+- The app connects only to the BookOrbit server whose address you enter; only when you tap
+  **Look up** on text selected in a book, to Wiktionary and Wikipedia (which you can turn off); and
+  only when you download a dictionary in Settings > Dictionaries, to GitHub or FreeDict.
 - There are no analytics, advertising, crash reporting, tracking or profiling, and no third-party
   SDK in the app collects data.
 - The camera is used only when you choose to, and images are processed on your phone.
@@ -86,6 +87,27 @@ Wikimedia's handling of these requests is described in the
 [Wikimedia Foundation privacy policy](https://foundation.wikimedia.org/wiki/Policy:Privacy_policy).
 The book's language, used to choose the Wikipedia edition, is read from your own server.
 
+Dictionaries downloaded to the phone (below) are looked in first, on the phone. Turning off
+**Look up online** (Settings > Dictionaries) stops Look up from contacting Wikimedia at all: only
+the dictionaries on the phone answer.
+
+### Offline dictionaries
+
+In Settings > Dictionaries you can download dictionaries for Look up to use without a connection.
+Each download happens only when you choose it, and asks for no information about you:
+
+- **Wiktionary** dictionaries are files published with the Ottershelf project's releases on GitHub
+  (`github.com`, which serves them from `githubusercontent.com`); the list of them comes from the
+  same place.
+- **FreeDict** dictionaries, and the list of them, come from `freedict.org`.
+
+These requests use their own network connection, which never carries your BookOrbit token, cookies
+or account information, connects only to those hosts over HTTPS, and reveals your IP address and a
+user agent naming the app and its version. GitHub's and FreeDict's handling of them is their own
+([GitHub's privacy statement](https://docs.github.com/en/site-policy/privacy-policies/github-general-privacy-statement)).
+Dictionaries you import from files on your phone are read only on the phone. What you look up in a
+downloaded or imported dictionary never leaves the phone.
+
 ### Other apps you choose
 
 The app hands information to another app only when you ask it to: sharing a highlight, a quote card
@@ -128,7 +150,7 @@ leave the phone through them.
 
 | Permission | Why the app requests it |
 |---|---|
-| `INTERNET` | To connect to your BookOrbit server and, on Look up, to Wiktionary and Wikipedia. |
+| `INTERNET` | To connect to your BookOrbit server, on Look up to Wiktionary and Wikipedia, and to download the dictionaries you choose. |
 | `ACCESS_NETWORK_STATE` | To notice when the connection returns and send progress saved offline. |
 | `CAMERA` | ISBN scanning, page photos for quotes and cover photos; requested only when you start one of these. The camera is optional. |
 | `POST_NOTIFICATIONS` | Download progress (with Cancel) and results, and the reading timer's notification and countdown alert; requested when first needed. |
@@ -146,8 +168,8 @@ account permissions.
 Ottershelf contains no analytics, advertising, attribution, crash-reporting or telemetry SDKs, and
 no Google Play services or Firebase libraries. Barcode scanning (zxing-cpp) and text recognition
 (Tesseract, with its English model bundled in the app) run entirely on the phone. The ebook
-reader's WebView is set to opt out of sending usage metrics. The only third-party service the app
-contacts is Wikimedia, as described above.
+reader's WebView is set to opt out of sending usage metrics. The only third-party services the app
+contacts are Wikimedia, and GitHub or FreeDict for a dictionary you download, as described above.
 
 ## Children
 

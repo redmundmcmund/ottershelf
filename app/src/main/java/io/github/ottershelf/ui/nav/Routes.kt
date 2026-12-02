@@ -137,6 +137,14 @@ sealed interface Route : NavKey {
     @Serializable
     data object BookmoryImport : Route
 
+    /** Settings > Dictionaries (feature.dictionary): the offline dictionaries for Look up. */
+    @Serializable
+    data object Dictionaries : Route
+
+    /** The dictionaries to download from one [source] (`Wiktionary` or `FreeDict`, a DictionarySource name). */
+    @Serializable
+    data class DictionaryCatalog(val source: String) : Route
+
     // --- reading tracker (ARCHITECTURE.md, "Tracking") ---------------------------------------
 
     /** The reading calendar: the drawer's Tracking section. */

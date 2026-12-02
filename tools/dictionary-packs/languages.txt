@@ -1,0 +1,36 @@
+# The Wiktionary packs the app offers (Settings > Dictionaries > Wiktionary), one language per
+# line as kaikki.org names it. The dictionary-packs workflow builds each one and publishes it.
+English
+French
+German
+Spanish
+Italian
+Portuguese
+Dutch
+Swedish
+Danish
+Norwegian Bokmål
+Finnish
+Icelandic
+Polish
+Czech
+Slovak
+Hungarian
+Romanian
+Russian
+Ukrainian
+Greek
+Latin
+Ancient Greek
+Irish
+Welsh
+Scottish Gaelic
+Catalan
+Esperanto
+Turkish
+Japanese
+Chinese
+Korean
+Arabic
+Hebrew
+Hindi
