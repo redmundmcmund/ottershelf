@@ -1218,6 +1218,30 @@ group's fields added, `PATCH metadata-locks`), and Unlock as before. Tests: `Ful
 screenshots `bookedit/full_form`, `bookedit/full_comic`. Left out (the web has them): audiobook
 narrators/duration/chapters, provider ids, ratings, custom fields.
 
+**Metadata providers** (the full editor's card under the cover; `ProviderFill.kt`, `ProviderMatch.kt`):
+the web editor's Auto-fill and Search, filling the form only (Save sends what differs, as for typing).
+- **Auto-fill:** `POST books/:id/refresh-metadata?preview=true` (`RefreshPreview`: the metadata the
+  server's Field Rules would take, and `diagnostics`); nothing is saved or audited. Every part of the
+  form it answers that isn't locked takes the value; the line says how many, from which providers,
+  and the locked ones left; an empty answer says why in one sentence (`diagnostics.reason`).
+- **Find a match:** a sheet searching `metadata-fetch/stream` with the book's id and the form's title,
+  first author and ISBN (`Api.searchMetadata` with a serializer and `bookId`: the server ranks for the
+  book and takes its medium); candidates as they come (one per provider record, at most 60), each with
+  its cover through `books/cover/proxy`. A tap shows each part of the form the candidate would change
+  (`ProviderFill.changes`: compared as `MetadataChanges` would, so spacing or an ISBN's hyphens are no
+  change), the value now under it, every unlocked part ticked, a locked one shown unticked with its
+  lock; "Use N fields" puts the ticked ones in the form.
+- **How a value lands** (`ProviderFill.filled`): an empty value never clears a field; names and lists
+  normalised as typed ones; the description from HTML to the editor's paragraphs; Published a valid
+  full date (a timestamp's date part), else the year; the series: the main one and its number, the
+  candidate's other series added to the book's; a comic's fields only for a comic. Tags aren't filled
+  (no provider has them).
+- **The cover** (Auto-fill's, or a match's when ticked) goes to the usual confirmation
+  (`PendingCover.Online`, the provider's name as its source, no size), since a cover changes at once;
+  never offered when the cover is locked.
+- Tests: `ProviderFillTest`; screenshots `bookedit/providers_filled`, `providers_empty`,
+  `providers_auto_filling`, `match_results`, `match_none`, `match_picked`.
+
 A light editor for the four things the user fixes most, not the web's full EditMetadataTab: the title,
 the authors, the series and its number, and the cover. Strings: `strings_bookedit.xml`.
 - **Who:** the book page's toolbar pencil (`BookDetailUiState.canEdit`) shows only for an account

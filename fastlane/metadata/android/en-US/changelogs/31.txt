@@ -1,0 +1,4 @@
+- Fill a book's details from the metadata providers your BookOrbit server uses (Settings > Editing > Full metadata editing)
+- Auto-fill takes what the server's Field Rules choose; Find a match lets you pick a result and the fields to take
+- A provider's cover is shown to confirm before it's used
+- Descriptions with curly quotes, dashes or accented letters now show correctly in the editor

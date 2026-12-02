@@ -142,6 +142,44 @@
     <string name="bookedit_field_characters">Characters</string>
     <string name="bookedit_field_teams">Teams</string>
     <string name="bookedit_field_locations">Locations</string>
+    <!-- The full editor's metadata providers (Auto-fill and Find a match). -->
+    <string name="bookedit_providers">Metadata providers</string>
+    <string name="bookedit_auto_fill">Auto-fill</string>
+    <string name="bookedit_auto_filling">Filling…</string>
+    <string name="bookedit_find_match">Find a match</string>
+    <plurals name="bookedit_filled">
+        <item quantity="one">Filled %d field.</item>
+        <item quantity="other">Filled %d fields.</item>
+    </plurals>
+    <string name="bookedit_filled_none">No fields filled.</string>
+    <string name="bookedit_filled_from">From %s.</string>
+    <plurals name="bookedit_filled_locked">
+        <item quantity="one">%d locked field left as it is.</item>
+        <item quantity="other">%d locked fields left as they are.</item>
+    </plurals>
+    <string name="bookedit_fill_nothing_new">No new metadata found.</string>
+    <string name="bookedit_fill_nothing_new_from">%s had nothing the form doesn\'t already say.</string>
+    <string name="bookedit_fill_no_providers">No metadata fetched: no metadata providers are active in the server\'s Field Rules.</string>
+    <string name="bookedit_fill_throttled">No metadata fetched: the providers are cooling down.</string>
+    <string name="bookedit_fill_no_candidates">No provider found this book.</string>
+    <string name="bookedit_fill_no_fields">The providers answered, but the server\'s Field Rules took nothing from them.</string>
+    <string name="bookedit_fill_no_ids">This book isn\'t linked to any provider yet.</string>
+    <string name="bookedit_fill_failed">Couldn\'t ask the providers: %s.</string>
+    <string name="bookedit_match_title">Find a match</string>
+    <string name="bookedit_match_isbn">ISBN</string>
+    <string name="bookedit_match_none">No provider found a match.</string>
+    <string name="bookedit_match_more">More providers answering…</string>
+    <string name="bookedit_match_untitled">Untitled</string>
+    <string name="bookedit_match_back">All results</string>
+    <string name="bookedit_match_same">This match says nothing the form doesn\'t already.</string>
+    <string name="bookedit_match_pick_fields">Take from this match</string>
+    <string name="bookedit_match_now">Now: %s</string>
+    <string name="bookedit_match_empty">empty</string>
+    <plurals name="bookedit_match_use">
+        <item quantity="one">Use %d field</item>
+        <item quantity="other">Use %d fields</item>
+    </plurals>
+    <string name="bookedit_match_use_cover">Use the cover</string>
     <!-- Settings > Editing. -->
     <string name="bookedit_settings_group">Editing</string>
     <string name="bookedit_settings_full">Full metadata editing</string>

@@ -526,14 +526,30 @@ class Api(
      * provider answers. `provider-status` events (timeouts, throttling) are skipped. [isbn]: searched
      * first by each provider, which falls back to the title and author when it knows no such ISBN.
      */
-    fun searchMetadata(title: String, author: String, mediaKind: String, isbn: String? = null): Flow<MetadataCandidate> = flow {
+    fun searchMetadata(title: String, author: String, mediaKind: String, isbn: String? = null): Flow<MetadataCandidate> =
+        searchMetadata(MetadataCandidate.serializer(), title, author, isbn, mediaKind = mediaKind)
+
+    /**
+     * [searchMetadata] decoding each candidate with [de] (feature.bookedit reads more of it). [bookId]
+     * lets the server rank for that book (its series, its provider ids, its medium) as the web's
+     * metadata search does; without [mediaKind] the server takes the book's.
+     */
+    fun <T> searchMetadata(
+        de: DeserializationStrategy<T>,
+        title: String,
+        author: String,
+        isbn: String? = null,
+        bookId: Long? = null,
+        mediaKind: String? = null,
+    ): Flow<T> = flow {
         val url = api("metadata-fetch/stream").toHttpUrl().newBuilder()
             .apply {
                 if (title.isNotBlank()) addQueryParameter("title", title.trim())
                 if (author.isNotBlank()) addQueryParameter("author", author.trim())
                 if (!isbn.isNullOrBlank()) addQueryParameter("isbn", isbn.trim())
+                bookId?.let { addQueryParameter("bookId", it.toString()) }
+                mediaKind?.let { addQueryParameter("mediaKind", it) }
             }
-            .addQueryParameter("mediaKind", mediaKind)
             .build()
         val request = Request.Builder().url(url).header("Accept", "text/event-stream").build()
         val call = streamClient.newCall(request)
@@ -556,7 +572,7 @@ class Api(
                 when {
                     line.isEmpty() -> {
                         if (!tooLong && data.isNotEmpty() && (event == null || event == "message")) {
-                            runCatching { json.decodeFromString(MetadataCandidate.serializer(), data.toString()) }
+                            runCatching { json.decodeFromString(de, data.toString()) }
                                 .getOrNull()?.let { emit(it) }
                         }
                         event = null

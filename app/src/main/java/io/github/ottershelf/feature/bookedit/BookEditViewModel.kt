@@ -81,6 +81,40 @@ data class CoverSearchUi(
 )
 
 /**
+ * "Find a match" (the web's metadata search drawer): what's searched for, the candidates as they
+ * come ([results] null before a search), and the one [picked], with the parts of the form ticked to
+ * take from it ([chosen]) and whether to offer its cover ([useCover]).
+ */
+data class MatchSearchUi(
+    val title: String,
+    val author: String,
+    val isbn: String,
+    val searching: Boolean = false,
+    val results: List<MatchCandidate>? = null,
+    val error: EditError? = null,
+    val picked: MatchCandidate? = null,
+    val chosen: Set<LockGroup> = emptySet(),
+    val useCover: Boolean = false,
+)
+
+/** A candidate found, with its cover's [preview] through the server (null: none). */
+data class MatchCandidate(val data: ProviderMetadata, val preview: Any? = null)
+
+/** The line under the providers' actions: what Auto-fill or a match did. */
+sealed interface FillMessage {
+    /** [count] parts of the form filled from [providers] (keys); [skipped] locked ones left. */
+    data class Filled(val count: Int, val providers: List<String>, val skipped: Int = 0) : FillMessage
+
+    /** The providers answered with nothing the form doesn't already say. */
+    data class NothingNew(val providers: List<String>) : FillMessage
+
+    /** Auto-fill found nothing: [reason] is the server's (MetadataFetchEmptyReason). */
+    data class Empty(val reason: String?) : FillMessage
+
+    data class Failed(val error: EditError) : FillMessage
+}
+
+/**
  * The edit screen.
  *
  * @property book the book as the server last said (cover, locks); null until loaded.
@@ -118,7 +152,26 @@ data class BookEditUiState(
     val done: Boolean = false,
     /** Every field shows (Settings > Full metadata editing), not only the light editor's four. */
     val full: Boolean = false,
+    /** Auto-fill is asking the server. */
+    val autoFilling: Boolean = false,
+    val fillMessage: FillMessage? = null,
+    val matchSearch: MatchSearchUi? = null,
+    /** The providers' names by key, once the server said them. */
+    val providerLabels: Map<String, String> = emptyMap(),
 ) {
+    /** A provider's name: the server's, else the built-in one, else its key. */
+    fun providerLabel(key: String?): String = key?.let { providerLabels[it] ?: PROVIDER_LABELS[it] ?: it }.orEmpty()
+
+    /** The providers' actions can run: loaded, and nothing else changing the form. */
+    val fillEnabled: Boolean get() = canEdit && book != null && !saving && !autoFilling
+
+    /** What the match picked would change in the form, and whether each part is locked. */
+    val matchChanges: List<FieldFill>
+        get() = matchSearch?.picked?.let { ProviderFill.changes(formToSave, it.data, locked, isComic) }.orEmpty()
+
+    /** The picked match's cover can be offered: it has one and the cover isn't locked. */
+    val matchCoverOffered: Boolean get() = matchSearch?.picked?.data?.cover != null && !isLocked(LockGroup.COVER)
+
     val title: String? get() = book?.title ?: original?.title?.takeIf { it.isNotBlank() }
 
     val locked: List<String> get() = book?.lockedFields.orEmpty()
@@ -136,7 +189,7 @@ data class BookEditUiState(
     /** Something typed that isn't saved (Back asks first). */
     val dirty: Boolean get() = !changes.isEmpty
 
-    val canSave: Boolean get() = canEdit && book != null && dirty && problems.isEmpty() && !saving
+    val canSave: Boolean get() = canEdit && book != null && dirty && problems.isEmpty() && !saving && !autoFilling
 
     /** What "Use the file's cover" does now, or null when it isn't offered (already the file's, no file). */
     val fromFile: FromFile?
@@ -193,6 +246,8 @@ class BookEditViewModel(
     private val saved: SavedStateHandle = SavedStateHandle(),
     debounceMs: Long = SuggestionSearch.DEBOUNCE_MS,
     full: Flow<Boolean> = flowOf(false),
+    /** A provider's cover address to what the screen loads (through the server's proxy). */
+    private val coverPreview: (String) -> Any? = { null },
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(BookEditUiState(bookId = bookId, canEdit = canEdit, loading = canEdit))
@@ -203,6 +258,9 @@ class BookEditViewModel(
 
     private var loadJob: Job? = null
     private var searchJob: Job? = null
+    private var matchJob: Job? = null
+    private var fillJob: Job? = null
+    private var labelsAsked = false
     private var provider: String? = null
 
     /** A photo picked before the book had loaded ([photoPicked]): made ready once it has. */
@@ -298,6 +356,158 @@ class BookEditViewModel(
     private fun edit(change: (EditForm) -> EditForm) {
         _state.update { it.copy(form = change(it.form), saveError = null) }
         persist()
+    }
+
+    // --- metadata providers -----------------------------------------------------------------------
+
+    /**
+     * Auto-fill (the web's): the server's Field Rules run over the providers for this book
+     * (`refresh-metadata?preview=true`, nothing saved) and every part of the form they answer, and
+     * that isn't locked, takes their value. The user then looks it over and saves, or goes back
+     * without saving. A cover they found is shown to confirm, as any other cover.
+     */
+    fun autoFill() {
+        val s = _state.value
+        if (!s.fillEnabled) return
+        loadLabels()
+        _state.update { it.copy(autoFilling = true, fillMessage = null) }
+        fillJob = viewModelScope.launch {
+            try {
+                val preview = remote.previewRefresh(bookId)
+                val providers = preview.diagnostics.candidateProviders
+                _state.update { st ->
+                    val changes = ProviderFill.changes(st.formToSave, preview.metadata, st.locked, st.isComic)
+                    val open = changes.filterNot { it.locked }.map { it.group }
+                    val message = when {
+                        preview.metadata == ProviderMetadata() ->
+                            FillMessage.Empty(preview.diagnostics.reason)
+                        changes.isEmpty() -> FillMessage.NothingNew(providers)
+                        else -> FillMessage.Filled(open.size, providers, skipped = changes.size - open.size)
+                    }
+                    st.copy(
+                        autoFilling = false,
+                        form = ProviderFill.apply(st.formToSave, preview.metadata, open, st.locked),
+                        authorInput = "",
+                        fillMessage = message,
+                        saveError = null,
+                    )
+                }
+                authorSearch.clear()
+                persist()
+                preview.metadata.cover?.let { offerCover(it, providers.firstOrNull()) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(autoFilling = false, fillMessage = FillMessage.Failed(EditError.of(e))) }
+            }
+        }
+    }
+
+    /** "Find a match": the sheet, with the form's title, first author and ISBN, searching at once. */
+    fun openMatchSearch() {
+        val s = _state.value
+        if (!s.fillEnabled) return
+        loadLabels()
+        val form = s.formToSave
+        val isbn = EditRules.isbnOf(form.isbn13).ifEmpty { EditRules.isbnOf(form.isbn10) }
+        _state.update { it.copy(matchSearch = MatchSearchUi(form.title.trim(), form.authors.firstOrNull().orEmpty(), isbn), fillMessage = null) }
+        searchMatches()
+    }
+
+    fun closeMatchSearch() {
+        matchJob?.cancel()
+        _state.update { it.copy(matchSearch = null) }
+    }
+
+    fun setMatchTitle(text: String) = _state.update { it.copy(matchSearch = it.matchSearch?.copy(title = text)) }
+
+    fun setMatchAuthor(text: String) = _state.update { it.copy(matchSearch = it.matchSearch?.copy(author = text)) }
+
+    fun setMatchIsbn(text: String) = _state.update { it.copy(matchSearch = it.matchSearch?.copy(isbn = text.take(MATCH_ISBN_MAX))) }
+
+    /** Asks the providers (one search at a time: a new one cancels the last); candidates show as they come. */
+    fun searchMatches() {
+        val search = _state.value.matchSearch ?: return
+        if (search.title.isBlank() && search.author.isBlank() && search.isbn.isBlank()) return
+        matchJob?.cancel()
+        _state.update { it.copy(matchSearch = it.matchSearch?.copy(searching = true, error = null, results = emptyList(), picked = null)) }
+        matchJob = viewModelScope.launch {
+            try {
+                remote.searchProviders(bookId, search.title.trim(), search.author.trim(), EditRules.isbnOf(search.isbn)).collect { found ->
+                    _state.update { st ->
+                        val m = st.matchSearch ?: return@update st
+                        val list = m.results.orEmpty()
+                        // The same record twice (a provider answering from its cache and live) shows once.
+                        val same = list.any { it.data.provider == found.provider && it.data.providerId != null && it.data.providerId == found.providerId }
+                        if (same || list.size >= MATCH_RESULTS_MAX) st
+                        else st.copy(matchSearch = m.copy(results = list + MatchCandidate(found, found.cover?.let(coverPreview))))
+                    }
+                }
+                _state.update { it.copy(matchSearch = it.matchSearch?.copy(searching = false)) }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _state.update { it.copy(matchSearch = it.matchSearch?.copy(searching = false, error = EditError.of(e))) }
+            }
+        }
+    }
+
+    /** A candidate tapped: what it would change shows, every unlocked part ticked. */
+    fun pickMatch(candidate: MatchCandidate) {
+        _state.update { st ->
+            val chosen = ProviderFill.changes(st.formToSave, candidate.data, st.locked, st.isComic).filterNot { it.locked }.map { it.group }.toSet()
+            st.copy(matchSearch = st.matchSearch?.copy(picked = candidate, chosen = chosen, useCover = false))
+        }
+    }
+
+    /** Back from a candidate to the list. */
+    fun unpickMatch() = _state.update { it.copy(matchSearch = it.matchSearch?.copy(picked = null)) }
+
+    fun toggleMatchField(group: LockGroup) = _state.update { st ->
+        val m = st.matchSearch ?: return@update st
+        if (group.lockedIn(st.locked)) return@update st
+        st.copy(matchSearch = m.copy(chosen = if (group in m.chosen) m.chosen - group else m.chosen + group))
+    }
+
+    fun toggleMatchCover() = _state.update { st -> st.matchSearch?.let { m -> st.copy(matchSearch = m.copy(useCover = !m.useCover)) } ?: st }
+
+    /** The ticked parts go into the form (Save sends them); a ticked cover is shown to confirm. */
+    fun applyMatch() {
+        val s = _state.value
+        val m = s.matchSearch ?: return
+        val picked = m.picked?.data ?: return
+        val groups = s.matchChanges.filter { !it.locked && it.group in m.chosen }.map { it.group }
+        val cover = picked.cover?.takeIf { m.useCover && s.matchCoverOffered }
+        if (groups.isEmpty() && cover == null) return
+        matchJob?.cancel()
+        _state.update { st ->
+            st.copy(
+                form = ProviderFill.apply(st.formToSave, picked, groups, st.locked),
+                authorInput = "",
+                matchSearch = null,
+                fillMessage = FillMessage.Filled(groups.size, listOfNotNull(picked.provider)),
+                saveError = null,
+            )
+        }
+        authorSearch.clear()
+        persist()
+        cover?.let { offerCover(it, picked.provider) }
+    }
+
+    /** A provider's cover, to confirm as a cover found online is (it changes at once, apart from Save). */
+    private fun offerCover(url: String, provider: String?) {
+        val s = _state.value
+        if (!s.coverActionsEnabled || s.pendingCover != null) return
+        _state.update { it.copy(pendingCover = PendingCover.Online(CoverResult(url, coverPreview(url), 0, 0, it.providerLabel(provider))), coverMessage = null) }
+    }
+
+    private fun loadLabels() {
+        if (labelsAsked) return
+        labelsAsked = true
+        viewModelScope.launch {
+            val labels = runCatchingNonCancel { remote.providerLabels(bookId) }
+            if (labels.isNullOrEmpty()) labelsAsked = false else _state.update { it.copy(providerLabels = labels) }
+        }
     }
 
     // --- saving ---------------------------------------------------------------------------------
@@ -632,20 +842,28 @@ class BookEditViewModel(
         private const val KEY_FORM = "bookedit.form"
         private const val KEY_AUTHOR_INPUT = "bookedit.authorInput"
 
+        /** MetadataSearchDto's `isbn` MaxLength(30). */
+        const val MATCH_ISBN_MAX = 30
+
+        /** Candidates kept from one search (each provider sends a handful). */
+        const val MATCH_RESULTS_MAX = 60
+
         fun create(container: AppContainer, context: Context, bookId: Long, saved: SavedStateHandle): BookEditViewModel {
             val app = context.applicationContext
             container.appScope.launch(Dispatchers.IO) { runCatching { CoverImage.cleanUp(app) } }
             val publisher = BookEditPublisher(container) { runCatching { SingletonImageLoader.get(app) }.getOrNull() }
             val api = container.api
+            val remote = ApiBookEditRemote(api)
             return BookEditViewModel(
                 bookId = bookId,
-                remote = ApiBookEditRemote(api),
+                remote = remote,
                 canEdit = canEditDetails(container.auth.user.value),
                 coverOf = { book -> book.coverSource?.let { runCatching { api.thumbnailUrl(book.id, book.updatedAt) }.getOrNull() } },
                 publish = publisher::publish,
                 photos = AndroidCoverPhotos(app),
                 saved = saved,
                 full = FullEditing.enabled(container.settings),
+                coverPreview = remote::proxied,
             )
         }
     }

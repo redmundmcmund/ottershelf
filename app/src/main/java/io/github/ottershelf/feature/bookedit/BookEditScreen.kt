@@ -116,6 +116,9 @@ internal class BookEditActions(
     val onEdit: ((EditForm) -> EditForm) -> Unit = {},
     /** The full editor's Lock ([BookEditViewModel.lock]). */
     val onLock: (LockGroup) -> Unit = {},
+    /** The full editor's metadata providers ([BookEditViewModel.autoFill], [BookEditViewModel.openMatchSearch]). */
+    val onAutoFill: () -> Unit = {},
+    val onFindMatch: () -> Unit = {},
 )
 
 /** Edit details (pushed from the book page's pencil). */
@@ -185,8 +188,28 @@ fun BookEditScreen(route: Route.BookEdit, navigator: AppNavigator) {
             onFileCover = viewModel::useFileCover,
             onEdit = viewModel::editForm,
             onLock = viewModel::lock,
+            onAutoFill = viewModel::autoFill,
+            onFindMatch = viewModel::openMatchSearch,
         ),
     )
+
+    if (state.matchSearch != null) {
+        MatchSheet(
+            state = state,
+            actions = MatchActions(
+                onTitle = viewModel::setMatchTitle,
+                onAuthor = viewModel::setMatchAuthor,
+                onIsbn = viewModel::setMatchIsbn,
+                onSearch = viewModel::searchMatches,
+                onPick = viewModel::pickMatch,
+                onUnpick = viewModel::unpickMatch,
+                onToggle = viewModel::toggleMatchField,
+                onToggleCover = viewModel::toggleMatchCover,
+                onApply = viewModel::applyMatch,
+            ),
+            onDismiss = viewModel::closeMatchSearch,
+        )
+    }
 
     state.coverSearch?.let { search ->
         CoverSearchSheet(
@@ -270,6 +293,7 @@ internal fun BookEditContent(
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 CoverCard(state, actions)
+                if (state.full) ProvidersCard(state, actions)
                 DetailsCard(state, actions, focused, onFocus)
                 if (state.full) {
                     DescriptionCard(state, actions)
@@ -357,9 +381,12 @@ private fun CoverMessageLine(message: CoverMessage, modifier: Modifier = Modifie
     }
 }
 
-/** A cover action: the book page's DetailAction look (card fill, border, md radius, icon and label at the start), a little shorter. */
+/**
+ * A cover action: the book page's DetailAction look (card fill, border, md radius, icon and label at
+ * the start), a little shorter; [busy] puts a spinner in the icon's place.
+ */
 @Composable
-private fun CoverAction(icon: String, text: String, onClick: () -> Unit, enabled: Boolean) {
+internal fun CoverAction(icon: String, text: String, onClick: () -> Unit, enabled: Boolean, busy: Boolean = false) {
     val colors = OttershelfTheme.colors
     val shape = RoundedCornerShape(OttershelfTheme.radii.md)
     Row(
@@ -373,7 +400,8 @@ private fun CoverAction(icon: String, text: String, onClick: () -> Unit, enabled
             .padding(horizontal = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        LucideIcon(icon, contentDescription = null, tint = if (enabled) colors.primary else colors.mutedForeground, size = 18.dp)
+        if (busy) Spinner(null, size = 18.dp)
+        else LucideIcon(icon, contentDescription = null, tint = if (enabled) colors.primary else colors.mutedForeground, size = 18.dp)
         Spacer(Modifier.width(10.dp))
         Text(
             text,

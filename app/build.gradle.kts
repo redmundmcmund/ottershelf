@@ -58,8 +58,8 @@ android {
         applicationId = "io.github.ottershelf"
         minSdk = 31
         targetSdk = 36
-        versionCode = 30
-        versionName = "0.1.29"
+        versionCode = 32
+        versionName = "0.1.31"
         // On-device tests (src/androidTest): run them by hand with `am instrument`, never with
         // connectedAndroidTest, which uninstalls the app afterwards (ARCHITECTURE.md, "Device tests").
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"

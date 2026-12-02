@@ -160,6 +160,17 @@ class FullEditModelsTest {
         assertEquals("• one\n\n• two", DescriptionText.fromHtml("<ul><li>one</li><li>two</li></ul>"))
     }
 
+    /** Seen on a real book: `Apostol&rsquo;s` showed as typed, and would have been saved that way. */
+    @Test
+    fun namedEntitiesBecomeTheirCharacters() {
+        assertEquals("Gina Apostol’s “novel” — café naïve ½", DescriptionText.fromHtml(
+            "<p>Gina Apostol&rsquo;s &ldquo;novel&rdquo; &mdash; caf&eacute; na&iuml;ve &frac12;</p>",
+        ))
+        assertEquals("Ø ø ß ÿ", DescriptionText.fromHtml("&Oslash; &oslash; &szlig; &yuml;"))
+        // Numeric ones, a capital X, and ones that aren't characters or aren't known, kept as written.
+        assertEquals("’ ’ &#99999999; &bogus;", DescriptionText.fromHtml("&#8217; &#X2019; &#99999999; &bogus;"))
+    }
+
     @Test
     fun aSavedFormFromAnOlderVersionReadsBack() {
         val old = """{"title":"T","authors":["A"],"series":"","seriesIndex":""}"""

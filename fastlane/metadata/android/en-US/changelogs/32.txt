@@ -1,0 +1,4 @@
+- Your next read: when you finish a book, pick the next from your Want to read list, or spin a wheel of covers
+- Offline dictionaries for Look up: Wiktionary packs, FreeDict and your own StarDict files (Settings > Reading > Dictionaries)
+- Pinch the page to change the text size
+- Fill a book's details from your server's metadata providers (Settings > Editing > Full metadata editing)

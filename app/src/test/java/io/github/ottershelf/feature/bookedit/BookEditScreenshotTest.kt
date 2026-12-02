@@ -350,6 +350,91 @@ class BookEditScreenshotTest {
         }
     }
 
+    // --- the metadata providers (full editor) -----------------------------------------------------------
+
+    private val hardcover = ProviderMetadata(
+        provider = "hardcover",
+        providerId = "1",
+        title = "The Sherlock Holmes Stories",
+        subtitle = "The Complete Illustrated Edition",
+        authors = listOf("Arthur Conan Doyle"),
+        description = "<p>Sixty adventures of the great detective, with Sidney Paget's illustrations.</p>",
+        publisher = "Penguin",
+        publishedDate = "2009-10-27",
+        pageCount = 1122,
+        isbn13 = "9780141040288",
+        seriesName = "Sherlock Holmes",
+        seriesIndex = "7",
+        genres = listOf("Mystery", "Classics"),
+        coverUrl = "https://covers.example/1.jpg",
+    )
+
+    private val candidates = listOf(
+        MatchCandidate(hardcover, fakeCover(1)),
+        MatchCandidate(hardcover.copy(provider = "google", providerId = "g", publishedDate = "1927", title = "The Complete Sherlock Holmes", seriesName = null), fakeCover(2)),
+        MatchCandidate(hardcover.copy(provider = "openLibrary", providerId = "o", publishedDate = "2003", subtitle = null), null),
+        MatchCandidate(hardcover.copy(provider = "amazon", providerId = "a", title = "Sherlock Holmes: The Complete Novels and Stories, Volume I", authors = listOf("Arthur Conan Doyle", "Loren D. Estleman")), fakeCover(4)),
+    )
+
+    /** The full editor's top: the providers' card after an Auto-fill. */
+    @Test
+    fun providersFilled() = captureLightAndDark("bookedit/providers_filled", heightDp = 900) {
+        WithFakeCovers {
+            BookEditContent(
+                loaded.copy(
+                    full = true,
+                    form = ProviderFill.apply(original, hardcover, LockGroup.entries, emptyList()),
+                    fillMessage = FillMessage.Filled(5, listOf("hardcover", "google"), skipped = 1),
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun providersEmpty() = captureLightAndDark("bookedit/providers_empty", heightDp = 900) {
+        WithFakeCovers {
+            BookEditContent(loaded.copy(full = true, fillMessage = FillMessage.Empty("no_candidates")))
+        }
+    }
+
+    @Test
+    fun providersAutoFilling() = captureLightAndDark("bookedit/providers_auto_filling", heightDp = 900) {
+        WithFakeCovers { BookEditContent(loaded.copy(full = true, autoFilling = true)) }
+    }
+
+    @Test
+    fun matchResults() = captureLightAndDark("bookedit/match_results") {
+        WithFakeCovers {
+            Box(Modifier.padding(top = 24.dp)) {
+                MatchContent(
+                    loaded.copy(
+                        full = true,
+                        matchSearch = MatchSearchUi("The Sherlock Holmes Stories", "Arthur Conan Doyle", "", searching = true, results = candidates),
+                    ),
+                )
+            }
+        }
+    }
+
+    @Test
+    fun matchNone() = captureLightAndDark("bookedit/match_none", heightDp = 700) {
+        Box(Modifier.padding(top = 24.dp)) {
+            MatchContent(loaded.copy(full = true, matchSearch = MatchSearchUi("Sherlok", "", "", results = emptyList())))
+        }
+    }
+
+    @Test
+    fun matchPicked() = captureLightAndDark("bookedit/match_picked") {
+        val locked = book.copy(lockedFields = listOf("publisher"))
+        val state = loaded.copy(full = true, book = locked)
+        val chosen = ProviderFill.changes(original, hardcover, locked.lockedFields, comic = false).filterNot { it.locked }.map { it.group }.toSet() - LockGroup.GENRES
+        WithFakeCovers {
+            Box(Modifier.padding(top = 24.dp)) {
+                MatchContent(state.copy(matchSearch = MatchSearchUi("x", "", "", results = candidates, picked = candidates.first(), chosen = chosen, useCover = true)))
+            }
+        }
+    }
+
     /** The book page's toolbar with the pencil, for an account that may edit. */
     @Test
     fun bookPagePencil() = captureLightAndDark("bookedit/book_page", heightDp = 520) {

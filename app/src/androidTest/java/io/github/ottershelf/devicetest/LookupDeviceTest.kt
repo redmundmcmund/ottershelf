@@ -109,7 +109,7 @@ class LookupDeviceTest {
         assertNotNull("no English entry: ${dictionary.sections.map { it.language }}", english)
         assertTrue("no noun: ${english!!.blocks.map { it.partOfSpeech }}", english.blocks.any { it.partOfSpeech == "Noun" && it.senses.isNotEmpty() })
         assertTrue(english.blocks.first().senses.first().text.text.isNotBlank())
-        assertTrue(dictionary.url.startsWith("https://en.wiktionary.org/"))
+        assertTrue("no Wiktionary page: ${dictionary.url}", dictionary.url?.startsWith("https://en.wiktionary.org/") == true)
 
         assertNotNull("no Wikipedia answer", wikipedia)
         wikipedia!!

@@ -123,8 +123,13 @@ internal fun PendingCoverContent(
                     val size = when (pending) {
                         is PendingCover.Photo -> stringResource(R.string.bookedit_cover_size, pending.width, pending.height)
                         is PendingCover.Online -> {
-                            val px = stringResource(R.string.bookedit_cover_size, pending.result.width, pending.result.height)
-                            if (pending.result.source.isBlank()) px else stringResource(R.string.bookedit_cover_source, px, pending.result.source)
+                            // A metadata provider's cover comes without its size.
+                            val px = if (pending.result.width > 0) stringResource(R.string.bookedit_cover_size, pending.result.width, pending.result.height) else null
+                            val source = pending.result.source.takeIf { it.isNotBlank() }
+                            when {
+                                px != null && source != null -> stringResource(R.string.bookedit_cover_source, px, source)
+                                else -> px ?: source
+                            }
                         }
                         PendingCover.FromFileCover -> null
                     }

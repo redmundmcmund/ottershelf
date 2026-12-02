@@ -277,10 +277,36 @@ object DescriptionText {
     private val BLOCK_END = Regex("""(?i)</(p|div|h[1-6]|li|blockquote|ul|ol|tr)>""")
     private val LIST_ITEM = Regex("""(?i)<li[^>]*>""")
     private val TAG = Regex("""<[^>]*>""")
-    private val ENTITY = Regex("""&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);""")
+    private val ENTITY = Regex("""&(#[xX][0-9a-fA-F]+|#\d+|[a-zA-Z][a-zA-Z0-9]*);""")
     private val SPACES = Regex("""[ \t\u00A0]+""")
     private val BLANK_LINES = Regex("""\n{3,}""")
-    private val NAMED = mapOf("amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to " ", "#39" to "'")
+
+    /** HTML's named entities that book descriptions use: punctuation, symbols, and Latin-1 letters. */
+    private val NAMED: Map<String, String> = buildMap {
+        putAll(
+            mapOf(
+                "amp" to "&", "lt" to "<", "gt" to ">", "quot" to "\"", "apos" to "'", "nbsp" to " ",
+                "lsquo" to "\u2018", "rsquo" to "\u2019", "sbquo" to "\u201A", "ldquo" to "\u201C", "rdquo" to "\u201D", "bdquo" to "\u201E",
+                "lsaquo" to "\u2039", "rsaquo" to "\u203A", "laquo" to "\u00AB", "raquo" to "\u00BB",
+                "ndash" to "\u2013", "mdash" to "\u2014", "hellip" to "\u2026", "bull" to "\u2022", "middot" to "\u00B7",
+                "prime" to "\u2032", "Prime" to "\u2033", "dagger" to "\u2020", "Dagger" to "\u2021", "permil" to "\u2030",
+                "shy" to "", "zwj" to "", "zwnj" to "", "ensp" to " ", "emsp" to " ", "thinsp" to " ",
+                "copy" to "\u00A9", "reg" to "\u00AE", "trade" to "\u2122", "deg" to "\u00B0", "sect" to "\u00A7", "para" to "\u00B6",
+                "euro" to "\u20AC", "pound" to "\u00A3", "yen" to "\u00A5", "cent" to "\u00A2", "curren" to "\u00A4",
+                "times" to "\u00D7", "divide" to "\u00F7", "plusmn" to "\u00B1", "frac12" to "\u00BD", "frac14" to "\u00BC", "frac34" to "\u00BE",
+                "sup1" to "\u00B9", "sup2" to "\u00B2", "sup3" to "\u00B3", "iexcl" to "\u00A1", "iquest" to "\u00BF",
+                "ordf" to "\u00AA", "ordm" to "\u00BA", "micro" to "\u00B5", "macr" to "\u00AF", "acute" to "\u00B4", "cedil" to "\u00B8",
+                "uml" to "\u00A8", "brvbar" to "\u00A6", "not" to "\u00AC", "oelig" to "\u0153", "OElig" to "\u0152",
+                "scaron" to "\u0161", "Scaron" to "\u0160", "Yuml" to "\u0178", "fnof" to "\u0192", "circ" to "\u02C6", "tilde" to "\u02DC",
+            ),
+        )
+        // Latin-1 letters: \u00C0 (192) to \u00FF (255), by their entity names in code-point order (\u00D7 and \u00F7 are above).
+        val letters = "Agrave Aacute Acirc Atilde Auml Aring AElig Ccedil Egrave Eacute Ecirc Euml Igrave Iacute Icirc Iuml " +
+            "ETH Ntilde Ograve Oacute Ocirc Otilde Ouml - Oslash Ugrave Uacute Ucirc Uuml Yacute THORN szlig " +
+            "agrave aacute acirc atilde auml aring aelig ccedil egrave eacute ecirc euml igrave iacute icirc iuml " +
+            "eth ntilde ograve oacute ocirc otilde ouml - oslash ugrave uacute ucirc uuml yacute thorn yuml"
+        letters.split(' ').forEachIndexed { i, name -> if (name != "-") put(name, (192 + i).toChar().toString()) }
+    }
 
     fun fromHtml(html: String): String {
         if (html.isBlank()) return ""
@@ -290,8 +316,8 @@ object DescriptionText {
         text = text.replace(ENTITY) { m ->
             val name = m.groupValues[1]
             when {
-                name.startsWith("#x") -> name.drop(2).toIntOrNull(16)?.let { String(Character.toChars(it)) } ?: m.value
-                name.startsWith("#") -> name.drop(1).toIntOrNull()?.let { String(Character.toChars(it)) } ?: m.value
+                name.startsWith("#x", ignoreCase = true) -> codePoint(name.drop(2).toIntOrNull(16)) ?: m.value
+                name.startsWith("#") -> codePoint(name.drop(1).toIntOrNull()) ?: m.value
                 else -> NAMED[name] ?: m.value
             }
         }
@@ -304,6 +330,9 @@ object DescriptionText {
         if (paragraphs.isEmpty()) return null
         return paragraphs.joinToString("") { p -> "<p>" + p.lines().joinToString("<br>") { escape(it.trim()) } + "</p>" }
     }
+
+    /** A numeric entity's character, or null for a number that isn't a character ("&#99999999;"). */
+    private fun codePoint(value: Int?): String? = value?.takeIf { Character.isValidCodePoint(it) }?.let { String(Character.toChars(it)) }
 
     private fun escape(s: String) = s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
 }

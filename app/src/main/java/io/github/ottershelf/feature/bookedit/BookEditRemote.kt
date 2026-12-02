@@ -7,7 +7,10 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.emptyFlow
 import io.github.ottershelf.core.model.BookDetail
+import io.github.ottershelf.core.model.MetadataProviderInfo
 import io.github.ottershelf.core.network.Api
 import io.github.ottershelf.core.network.ApiJson
 import okhttp3.MediaType.Companion.toMediaType
@@ -66,7 +69,22 @@ interface BookEditRemote {
 
     /** `POST books/:id/re-extract-cover`: the cover read from the book's file again; whether one was found. */
     suspend fun extractCover(bookId: Long): Boolean
+
+    /**
+     * `POST books/:id/refresh-metadata?preview=true` (the web's Auto-fill): what the server's Field
+     * Rules would take from the providers for the book now, without saving anything.
+     */
+    suspend fun previewRefresh(bookId: Long): RefreshPreview = RefreshPreview()
+
+    /** The metadata search for the book (`metadata-fetch/stream` with its bookId), candidates as they come. */
+    fun searchProviders(bookId: Long, title: String, author: String, isbn: String): Flow<ProviderMetadata> = emptyFlow()
+
+    /** The enabled providers' names, by key (`metadata-fetch/providers?bookId=`). */
+    suspend fun providerLabels(bookId: Long): Map<String, String> = emptyMap()
 }
+
+/** A provider's cover through the server's proxy (`books/cover/proxy?url=`), so the phone only talks to the server. */
+internal fun coverProxyPath(url: String): String = "/api/v1/books/cover/proxy?url=" + URLEncoder.encode(url, "UTF-8")
 
 /** The upload `POST books/:id/cover` takes: one multipart file part (the server reads the first file). */
 internal fun coverUploadBody(jpeg: ByteArray): MultipartBody = MultipartBody.Builder()
@@ -160,6 +178,24 @@ class ApiBookEditRemote(private val api: Api) : BookEditRemote {
             val updated = ((ApiJson.parseToJsonElement(text) as? JsonObject)?.get("updated") as? JsonPrimitive)?.content?.toIntOrNull()
             (updated ?: 0) > 0
         }
+
+    override suspend fun previewRefresh(bookId: Long): RefreshPreview =
+        api.send("POST", "books/$bookId/refresh-metadata?preview=true", null) { ApiJson.decodeFromString(RefreshPreview.serializer(), it) }
+
+    override fun searchProviders(bookId: Long, title: String, author: String, isbn: String): Flow<ProviderMetadata> =
+        api.searchMetadata(ProviderMetadata.serializer(), title, author, isbn, bookId = bookId)
+
+    override suspend fun providerLabels(bookId: Long): Map<String, String> =
+        api.send("GET", "metadata-fetch/providers?bookId=$bookId", null) { text ->
+            val items = ApiJson.parseToJsonElement(text) as? JsonArray ?: return@send emptyMap()
+            items.mapNotNull { element ->
+                val item = runCatching { ApiJson.decodeFromJsonElement(MetadataProviderInfo.serializer(), element) }.getOrNull() ?: return@mapNotNull null
+                item.label?.takeIf { it.isNotBlank() }?.let { item.key to it }
+            }.toMap()
+        }
+
+    /** A provider's cover as the screen loads it: through the server's proxy, with the user's sign-in. */
+    fun proxied(url: String): Any? = runCatching { api.serverUrl(coverProxyPath(url)) }.getOrNull()
 
     private companion object {
         const val SUGGESTIONS = 8
