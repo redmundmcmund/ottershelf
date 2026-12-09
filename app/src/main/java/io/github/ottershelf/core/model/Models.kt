@@ -424,6 +424,8 @@ sealed class BookSource(val title: String) {
     /** What's being read, the reading streak and what's new, as on the web app's home page. */
     class Dashboard(title: String) : BookSource(title)
     class All(title: String) : BookSource(title)
+    /** Every book marked Want to read (the books query, filtered to that status). */
+    class WantToRead(title: String) : BookSource(title)
     class InLibrary(val id: Long, title: String) : BookSource(title)
     class InScope(val id: Long, title: String) : BookSource(title)
     class InCollection(val id: Long, title: String) : BookSource(title)
@@ -441,6 +443,7 @@ sealed class BookSource(val title: String) {
         get() = when (this) {
             is Dashboard -> DASHBOARD
             is All -> "all"
+            is WantToRead -> WANT_TO_READ
             is InLibrary -> "library:$id"
             is InScope -> "scope:$id"
             is InCollection -> "collection:$id"
@@ -454,6 +457,7 @@ sealed class BookSource(val title: String) {
     companion object {
         const val DASHBOARD = "dashboard"
         const val DOWNLOADED = "downloaded"
+        const val WANT_TO_READ = "want-to-read"
         const val AUTHORS = "authors"
         const val SERIES = "series"
 
@@ -462,6 +466,7 @@ sealed class BookSource(val title: String) {
             return when {
                 key == DASHBOARD -> Dashboard(title)
                 key == DOWNLOADED -> Downloaded(title)
+                key == WANT_TO_READ -> WantToRead(title)
                 key == AUTHORS -> Authors(title)
                 key == SERIES -> AllSeries(title)
                 key.startsWith("library:") && id != null -> InLibrary(id, title)

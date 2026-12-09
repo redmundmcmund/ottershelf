@@ -70,8 +70,13 @@ class ShellViewModel(private val container: AppContainer) : ViewModel() {
     init {
         container.downloads.recount() // this account's (it may just have signed in)
         load()
-        // Back online after the lists failed: try again.
-        viewModelScope.launch { container.online.collect { online -> if (online && drawer.value.failed) load() } }
+        // Back online: the lists again if they failed, and a fresh copy of Want to read for offline.
+        viewModelScope.launch {
+            container.online.collect { online ->
+                if (online && drawer.value.failed) load()
+                if (online) container.wantToRead.refreshLater()
+            }
+        }
     }
 
     /** Loads the drawer's lists (also the Retry row). A load already under way is left to finish. */
@@ -94,6 +99,7 @@ class ShellViewModel(private val container: AppContainer) : ViewModel() {
                 val entries = mutableListOf<DrawerEntry>()
                 entries += dashboardEntry()
                 entries += DrawerEntry.Item("all", nameRes = R.string.nav_all_books, icon = "LibraryBig", fallbackIcon = "LibraryBig")
+                entries += DrawerEntry.Item(BookSource.WANT_TO_READ, nameRes = R.string.nav_want_to_read, icon = "BookMarked", fallbackIcon = "BookMarked")
                 entries += downloadedEntry()
                 if (user?.can(AuthState.BOOK_REQUEST_ACCESS) == true) {
                     val open = runCatching { api.requestSummary().mine }.getOrNull()

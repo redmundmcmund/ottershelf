@@ -39,12 +39,23 @@ enum class SortField(val id: String, val naturalDescending: Boolean = false) {
     }
 }
 
-/** Which kind of list a sort belongs to: what it offers, its default, and where it's remembered. */
-enum class ListKind(val fields: List<SortField>, val default: ListSort) {
+/**
+ * Which kind of list a sort belongs to: what it offers, its default, and where it's remembered.
+ *
+ * @property status the one read status every book in the list has (Want to read), or null. Such a
+ *   list offers no read status sort and no filters.
+ */
+enum class ListKind(val fields: List<SortField>, val default: ListSort, val status: ReadStatus? = null) {
     /** All books, a library, scope or collection: the books query. */
     QUERY(
         listOf(SortField.TITLE, SortField.AUTHOR, SortField.SERIES, SortField.READ_STATUS, SortField.ADDED, SortField.LAST_READ, SortField.PUBLISHED),
         ListSort(SortField.TITLE),
+    ),
+    /** Want to read: the books query, filtered to that status. */
+    WANT_TO_READ(
+        listOf(SortField.TITLE, SortField.AUTHOR, SortField.SERIES, SortField.ADDED, SortField.LAST_READ, SortField.PUBLISHED),
+        ListSort(SortField.TITLE),
+        status = ReadStatus.WANT_TO_READ,
     ),
     AUTHOR(
         listOf(SortField.TITLE, SortField.READ_STATUS, SortField.ADDED, SortField.PUBLISHED_YEAR),
@@ -60,6 +71,7 @@ enum class ListKind(val fields: List<SortField>, val default: ListSort) {
         fun of(source: BookSource): ListKind = when (source) {
             is BookSource.ByAuthor -> AUTHOR
             is BookSource.InSeries -> SERIES
+            is BookSource.WantToRead -> WANT_TO_READ
             else -> QUERY
         }
 
@@ -70,7 +82,7 @@ enum class ListKind(val fields: List<SortField>, val default: ListSort) {
         fun prefsKey(source: BookSource): String = when (of(source)) {
             AUTHOR -> "author"
             SERIES -> "series"
-            QUERY -> source.key
+            QUERY, WANT_TO_READ -> source.key
         }
     }
 }
@@ -132,7 +144,8 @@ data class ListSort(
         /** A stored sort, if it still fits [kind] (a field this kind doesn't offer falls back to its default). */
         fun restore(stored: StoredListSort?, kind: ListKind): ListSort {
             val field = SortField.of(stored?.field)?.takeIf { it in kind.fields } ?: return kind.default
-            return ListSort(field, stored!!.descending, stored.hideRead, stored.hideUnread, stored.readingOnly)
+            val sort = ListSort(field, stored!!.descending, stored.hideRead, stored.hideUnread, stored.readingOnly)
+            return if (kind.status != null) sort.withoutFilters() else sort
         }
     }
 }
@@ -175,10 +188,17 @@ internal fun statusRank(status: ReadStatus): Int = STATUS_SEGMENTS.flatten().ind
 /** One books query of a list: a sorted, filtered stretch. A read status sort has several in a row. */
 data class QuerySegment(val sort: List<QuerySort>, val filter: QueryGroup?)
 
-/** The books query of [sort] as one or more segments to page through in turn (see [STATUS_SEGMENTS]). */
-fun querySegments(sort: ListSort): List<QuerySegment> {
+/**
+ * The books query of [sort] as one or more segments to page through in turn (see [STATUS_SEGMENTS]).
+ * A list of one [status] (Want to read) is one segment filtered to it; [sort]'s filters don't apply.
+ */
+fun querySegments(sort: ListSort, status: ReadStatus? = null): List<QuerySegment> {
     val dir = if (sort.descending) "desc" else "asc"
     val byTitle = QuerySort("title", "asc")
+    if (status != null) {
+        val order = querySegments(sort.withoutFilters().copy(field = sort.field.takeIf { it != SortField.READ_STATUS } ?: SortField.TITLE)).single().sort
+        return listOf(QuerySegment(order, QueryGroup(rules = listOf(QueryRule.includesAny("readStatus", listOf(status.value))))))
+    }
     if (sort.field == SortField.READ_STATUS) {
         val shown = sort.shownStatuses.toSet()
         val segments = if (sort.descending) STATUS_SEGMENTS.reversed() else STATUS_SEGMENTS
@@ -204,7 +224,7 @@ fun querySegments(sort: ListSort): List<QuerySegment> {
 internal fun routeSort(kind: ListKind, field: SortField): String? = when (kind) {
     ListKind.AUTHOR -> field.id.takeIf { field in setOf(SortField.TITLE, SortField.ADDED, SortField.PUBLISHED_YEAR) }
     ListKind.SERIES -> field.id.takeIf { field in setOf(SortField.SERIES_ORDER, SortField.TITLE, SortField.ADDED) }
-    ListKind.QUERY -> null
+    ListKind.QUERY, ListKind.WANT_TO_READ -> null
 }
 
 // --- request bodies (packages/types query.ts, the server's bookQuerySchema) -----------------------

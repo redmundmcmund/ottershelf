@@ -352,7 +352,7 @@ class Api(
                 return get("authors/${source.id}/books?page=$page&size=$size&sort=title&order=asc", BooksPage.serializer())
             is BookSource.InSeries ->
                 return get("series/${source.id}/books?page=$page&size=$size&sort=seriesIndex&order=asc", BooksPage.serializer())
-            is BookSource.Dashboard, is BookSource.Downloaded, is BookSource.Authors, is BookSource.AllSeries ->
+            is BookSource.Dashboard, is BookSource.Downloaded, is BookSource.Authors, is BookSource.AllSeries, is BookSource.WantToRead ->
                 throw IllegalArgumentException("${source.key} isn't a server book list")
         }
         val body = BookQuery(

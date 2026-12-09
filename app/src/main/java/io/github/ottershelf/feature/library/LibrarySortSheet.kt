@@ -212,27 +212,7 @@ fun SortSheetContent(sort: ListSort, kind: ListKind, onChange: (ListSort) -> Uni
             Spacer(Modifier.height(16.dp))
             SectionLabel(R.string.library_order)
             OrderTabs(sort, onChange)
-            Spacer(Modifier.height(16.dp))
-            SectionLabel(R.string.library_show)
-            EntryCard {
-                ToggleRow(
-                    title = R.string.library_filter_reading_only,
-                    checked = sort.readingOnly,
-                    onChange = { onChange(sort.copy(readingOnly = !sort.readingOnly)) },
-                )
-                HorizontalDivider(color = colors.border)
-                ToggleRow(
-                    title = R.string.library_filter_hide_read,
-                    checked = sort.hideRead,
-                    onChange = { onChange(sort.copy(hideRead = !sort.hideRead)) },
-                )
-                HorizontalDivider(color = colors.border)
-                ToggleRow(
-                    title = R.string.library_filter_hide_unread,
-                    checked = sort.hideUnread,
-                    onChange = { onChange(sort.copy(hideUnread = !sort.hideUnread)) },
-                )
-            }
+            if (kind.status == null) ShowFilters(sort, onChange)
         }
         HorizontalDivider(color = colors.border)
         Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -340,5 +320,32 @@ private fun ToggleRow(@StringRes title: Int, @StringRes detail: Int? = null, che
             if (detail != null) Text(stringResource(detail), style = MaterialTheme.typography.bodySmall, color = colors.mutedForeground)
         }
         Switch(checked = checked, onCheckedChange = { onChange() }, modifier = Modifier.scale(0.8f))
+    }
+}
+
+/** The Show filters: Reading only, Hide read, Hide unread. */
+@Composable
+private fun ShowFilters(sort: ListSort, onChange: (ListSort) -> Unit) {
+    val colors = OttershelfTheme.colors
+    Spacer(Modifier.height(16.dp))
+    SectionLabel(R.string.library_show)
+    EntryCard {
+        ToggleRow(
+            title = R.string.library_filter_reading_only,
+            checked = sort.readingOnly,
+            onChange = { onChange(sort.copy(readingOnly = !sort.readingOnly)) },
+        )
+        HorizontalDivider(color = colors.border)
+        ToggleRow(
+            title = R.string.library_filter_hide_read,
+            checked = sort.hideRead,
+            onChange = { onChange(sort.copy(hideRead = !sort.hideRead)) },
+        )
+        HorizontalDivider(color = colors.border)
+        ToggleRow(
+            title = R.string.library_filter_hide_unread,
+            checked = sort.hideUnread,
+            onChange = { onChange(sort.copy(hideUnread = !sort.hideUnread)) },
+        )
     }
 }

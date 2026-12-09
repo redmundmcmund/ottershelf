@@ -126,7 +126,12 @@ fun BookListScreen(route: Route.BookList, navigator: AppNavigator, contentPaddin
             BookGridContent(
                 // A status changed on a book page since the list loaded hides the book at once
                 // when the filters leave it out (the server would on the next load).
-                state = if (current?.filtered == true) state.shownBy(current) { overrides[it.id] ?: it.readStatus?.status } else state,
+                // So does a book taken off Want to read, in that list.
+                state = if (current?.filtered == true || viewModel.kind.status != null) {
+                    state.shownBy(current ?: viewModel.kind.default, viewModel.kind.status) { overrides[it.id] ?: it.readStatus?.status }
+                } else {
+                    state
+                },
                 query = route.query,
                 coverOf = viewModel::cover,
                 statusOf = { book -> ReadStatus.of(overrides[book.id] ?: book.readStatus?.status) },
@@ -222,9 +227,15 @@ fun SortableList(
     }
 }
 
-/** [PagedState] without the books [ListSort] leaves out by their current status ([statusOf]). */
-internal fun PagedState<BookCard>.shownBy(sort: ListSort, statusOf: (BookCard) -> String?): PagedState<BookCard> {
-    val shown = items.filter { sort.shows(statusOf(it)) }
+/**
+ * [PagedState] without the books [ListSort] leaves out by their current status ([statusOf]), and,
+ * in a list of one status ([only]), without the books that no longer have it.
+ */
+internal fun PagedState<BookCard>.shownBy(sort: ListSort, only: ReadStatus? = null, statusOf: (BookCard) -> String?): PagedState<BookCard> {
+    val shown = items.filter { book ->
+        val status = statusOf(book)
+        if (only != null) ListSort.statusOf(status) == only else sort.shows(status)
+    }
     if (shown.size == items.size) return this
     return copy(items = shown, total = if (total >= 0) total - (items.size - shown.size) else total)
 }

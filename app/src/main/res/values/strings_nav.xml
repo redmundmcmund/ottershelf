@@ -9,6 +9,7 @@
     <!-- The drawer's rows -->
     <string name="nav_dashboard">Dashboard</string>
     <string name="nav_all_books">All books</string>
+    <string name="nav_want_to_read">Want to read</string>
     <string name="nav_downloaded">Downloaded</string>
     <string name="nav_book_requests">Book requests</string>
     <string name="nav_authors">Authors</string>

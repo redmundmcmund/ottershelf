@@ -58,8 +58,10 @@ import io.github.ottershelf.core.tracking.TrackingRepository
 import io.github.ottershelf.core.tracking.TrackingScheduler
 import io.github.ottershelf.feature.comics.ComicImages
 import io.github.ottershelf.feature.dictionary.Dictionaries
+import io.github.ottershelf.feature.library.ApiBookListRemote
 import io.github.ottershelf.feature.pdf.PdfFiles
 import io.github.ottershelf.feature.reader.annotations.ReaderNotesScheduler
+import io.github.ottershelf.feature.wanttoread.WantToReadShelf
 import io.github.ottershelf.ui.icons.Lucide
 import okhttp3.Dispatcher
 import okhttp3.OkHttpClient
@@ -155,6 +157,16 @@ class AppContainer(private val app: Application, private val tokenCipher: TokenC
     val online: StateFlow<Boolean> get() = connectivity.online
 
     val readingChanges: ReadingChanges by lazy { ReadingChanges() }
+
+    /** The Want to read list kept on the phone (the drawer's list offline, and the next-read picker). */
+    val wantToRead: WantToReadShelf by lazy {
+        WantToReadShelf(
+            dir = java.io.File(app.filesDir, "want-to-read"),
+            account = session::accountKey,
+            fetch = { ApiBookListRemote(api).query("books/query", it) },
+            scope = appScope,
+        ).also { shelf -> appScope.launch { shelf.follow(readingChanges.statusOverrides) } }
+    }
 
     val syncScheduler: SyncScheduler by lazy { SyncScheduler(app) }
 

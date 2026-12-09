@@ -7,7 +7,9 @@ import io.github.ottershelf.core.model.BookCard
 import io.github.ottershelf.core.model.BookSource
 import io.github.ottershelf.core.model.BooksPage
 import io.github.ottershelf.core.network.Api
+import io.github.ottershelf.core.network.ApiException
 import io.github.ottershelf.core.network.ApiJson
+import io.github.ottershelf.feature.wanttoread.WantToReadShelf
 
 /** The server calls a book grid makes (a fake in `BookListLoaderTest`). */
 interface BookListRemote {
@@ -16,6 +18,15 @@ interface BookListRemote {
 
     /** `GET authors/:id/books` or `series/:id/books` with the route's own `sort` and `order` (at most 100 a page). */
     suspend fun routeBooks(path: String, page: Int, size: Int, sort: String, order: String): BooksPage
+}
+
+/** The phone's copy of the Want to read list, for that list ([io.github.ottershelf.feature.wanttoread.WantToReadShelf]). */
+interface WantToReadOffline {
+    /** Every book in the copy, or null without one. */
+    suspend fun copy(): List<BookCard>?
+
+    /** The list's first page came from the server: time for a fresh copy. */
+    fun loadedFromServer()
 }
 
 class ApiBookListRemote(private val api: Api) : BookListRemote {
@@ -47,9 +58,16 @@ class BookListLoader(
     private val source: BookSource,
     private val sort: ListSort,
     private val query: String?,
+    private val offline: WantToReadOffline? = null,
 ) {
+    /** Page 0 came from the phone's copy ([offline]): it holds the whole list. */
+    private var fromCopy: List<BookCard>? = null
+
     private val kind = ListKind.of(source)
-    private val segments = if (kind == ListKind.QUERY) querySegments(sort) else emptyList()
+    private val segments = when (kind) {
+        ListKind.QUERY, ListKind.WANT_TO_READ -> querySegments(sort, kind.status)
+        else -> emptyList()
+    }
 
     /** Where each page of this listing starts: (segment, that segment's page). Page 0 is always (0, 0). */
     private var starts: List<Pair<Int, Int>> = listOf(0 to 0)
@@ -60,7 +78,26 @@ class BookListLoader(
 
     suspend fun load(page: Int, size: Int): Pair<List<BookCard>, Int> = when (kind) {
         ListKind.QUERY -> loadQuery(page, size)
+        ListKind.WANT_TO_READ -> loadWantToRead(page, size)
         else -> loadRoute(page, size)
+    }
+
+    // --- Want to read ------------------------------------------------------------------------
+
+    /**
+     * The books query, and the phone's copy of the list when the server can't be reached (any
+     * IOException but the server's own answer). From the copy, page 0 is the whole list, sorted and
+     * searched on the phone ([WantToReadShelf.offlineList]). Page 0 from the server asks for a fresh copy.
+     */
+    private suspend fun loadWantToRead(page: Int, size: Int): Pair<List<BookCard>, Int> {
+        if (page > 0) fromCopy?.let { return emptyList<BookCard>() to it.size }
+        return try {
+            loadQuery(page, size).also { if (page == 0) { fromCopy = null; offline?.loadedFromServer() } }
+        } catch (e: java.io.IOException) {
+            if (page > 0 || e is ApiException) throw e
+            val books = offline?.copy() ?: throw e
+            WantToReadShelf.offlineList(books, sort, query).also { fromCopy = it }.let { it to it.size }
+        }
     }
 
     // --- books query -------------------------------------------------------------------------

@@ -149,4 +149,36 @@ class LibrarySortTest {
         assertEquals(9, shown.total)
         assertEquals(state, state.shownBy(ListSort(hideUnread = true)) { if (it.id == 2L) "reading" else it.readStatus?.status })
     }
+
+    @Test
+    fun wantToReadIsTheBooksQueryOfThatStatusAlone() {
+        val source = BookSource.fromKey(BookSource.WANT_TO_READ, "Want to read")
+        assertTrue(source is BookSource.WantToRead)
+        assertEquals(BookSource.WANT_TO_READ, source.key)
+        assertEquals(ListKind.WANT_TO_READ, ListKind.of(source))
+        assertEquals(BookSource.WANT_TO_READ, ListKind.prefsKey(source))
+        assertEquals("books/query", BookListLoader.queryPath(source))
+        assertFalse(SortField.READ_STATUS in ListKind.WANT_TO_READ.fields)
+
+        val segments = querySegments(ListSort(SortField.ADDED, descending = true), ReadStatus.WANT_TO_READ)
+        assertEquals(1, segments.size)
+        assertEquals(listOf(QuerySort("addedAt", "desc"), QuerySort("title", "asc")), segments[0].sort)
+        val rule = segments[0].filter!!.rules.single()
+        assertEquals("includesAny", rule.operator)
+        assertEquals(listOf("want_to_read"), rule.values())
+
+        // A sort kept from before has no filters here, and no read status order.
+        val stored = ListSort(SortField.READ_STATUS, hideRead = true).stored()
+        assertEquals(ListKind.WANT_TO_READ.default, ListSort.restore(stored, ListKind.WANT_TO_READ))
+        assertEquals(ListSort(SortField.AUTHOR), ListSort.restore(ListSort(SortField.AUTHOR, readingOnly = true).stored(), ListKind.WANT_TO_READ))
+    }
+
+    @Test
+    fun aBookTakenOffWantToReadLeavesThatList() {
+        fun book(id: Long, status: String?) = BookCard(id, "Book $id", readStatus = status?.let { ReadStatusInfo(it) })
+        val state = PagedState(items = listOf(book(1, "want_to_read"), book(2, "want_to_read")), total = 2)
+        val shown = state.shownBy(ListSort(), ReadStatus.WANT_TO_READ) { if (it.id == 2L) "reading" else it.readStatus?.status }
+        assertEquals(listOf(1L), shown.items.map { it.id })
+        assertEquals(1, shown.total)
+    }
 }

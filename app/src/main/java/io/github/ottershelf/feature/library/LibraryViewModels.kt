@@ -167,6 +167,16 @@ class BookListViewModel(
     private val viewPrefs = LibraryViewPrefs(container.settings) { container.session.accountKey() }
     private val remote = ApiBookListRemote(container.api)
 
+    /** Want to read falls back to the phone's copy offline, and keeps it fresh. */
+    private val offline = if (kind == ListKind.WANT_TO_READ) {
+        object : WantToReadOffline {
+            override suspend fun copy() = container.wantToRead.read()?.books
+            override fun loadedFromServer() = container.wantToRead.refreshLater()
+        }
+    } else {
+        null
+    }
+
     private val _sort = MutableStateFlow<ListSort?>(null)
 
     /** The list's sort and filters; null for the moment it takes to read them from the device. */
@@ -201,7 +211,7 @@ class BookListViewModel(
             // Both before the first page, so it shows in the user's view straight away.
             _view.value = viewPrefs.load(prefsKey)
             val stored = prefs.load(prefsKey, kind)
-            loader = BookListLoader(remote, source, stored, query)
+            loader = BookListLoader(remote, source, stored, query, offline)
             _sort.value = stored
             pager.start()
         }
@@ -219,7 +229,7 @@ class BookListViewModel(
         val current = _sort.value ?: return
         if (next == current) return
         _sort.value = next
-        loader = BookListLoader(remote, source, next, query)
+        loader = BookListLoader(remote, source, next, query, offline)
         _resets.trySend(Unit)
         pager.restart()
         container.appScope.launch { prefs.save(prefsKey, next, kind) }

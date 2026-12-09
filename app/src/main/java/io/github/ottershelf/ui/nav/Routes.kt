@@ -33,7 +33,7 @@ sealed interface Route : NavKey {
     }
 
     /**
-     * One source's books as a grid: [sourceKey] as `BookSource.key` (`all`, `library:3`,
+     * One source's books as a grid: [sourceKey] as `BookSource.key` (`all`, `want-to-read`, `library:3`,
      * `scope:7`, `collection:2`, `author:5`, `series:9`), optionally searched ([query]).
      *
      * Picked from the drawer (All books, a library, scope or collection) it is a root list under
