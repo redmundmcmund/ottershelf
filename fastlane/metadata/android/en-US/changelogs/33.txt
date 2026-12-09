@@ -1,3 +1,4 @@
 - Want to read in the menu, kept on your phone so it's there offline
 - Your next read now comes up however you finish a book: at the end of the book, from the timer, or by marking it Read
+- Finished a book on the web or another device? The Dashboard offers your next read
 - The next-read wheel works offline too
