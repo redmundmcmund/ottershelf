@@ -49,6 +49,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ottershelf.R
 import io.github.ottershelf.core.model.formatSeriesIndex
+import io.github.ottershelf.feature.nextread.NextReadCard
+import io.github.ottershelf.feature.nextread.rememberNextRead
 import io.github.ottershelf.ui.components.AccentButton
 import io.github.ottershelf.ui.components.BookCover
 import io.github.ottershelf.ui.components.DashCard
@@ -214,23 +216,44 @@ private fun AllReadLine(state: SeriesNextState.AllRead, modifier: Modifier, cent
 fun BoxScope.EndOfBookCard(bookId: Long, fraction: Float, bookEnd: Boolean, ready: Boolean, raised: Boolean, navigator: AppNavigator) {
     val next = rememberSeriesNextNearEnd(bookId, near = ready && SeriesNext.nearEndOfBook(fraction, bookEnd))
     val atEnd = ready && bookEnd
+    // Under it, the Want to read list to pick the next book from (feature.nextread).
+    val nextRead = rememberNextRead(bookId, active = atEnd)
     var closed by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(atEnd) { if (!atEnd) closed = false }
+    var readClosed by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(atEnd) {
+        if (!atEnd) {
+            closed = false
+            readClosed = false
+        }
+    }
     val shown = rememberLastShown(next.state)
-    AnimatedVisibility(
-        visible = atEnd && !closed && next.state !is SeriesNextState.Hidden,
-        modifier = Modifier
+    val seriesShown = atEnd && !closed && next.state !is SeriesNextState.Hidden
+    Column(
+        Modifier
             .align(Alignment.BottomCenter)
             .navigationBarsPadding()
             .padding(start = 12.dp, end = 12.dp, bottom = if (raised) 120.dp else 24.dp),
-        enter = slideInVertically { it / 2 } + fadeIn(),
-        exit = slideOutVertically { it / 2 } + fadeOut(),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        EndOfBookCardContent(
-            state = shown,
-            onRead = { next.readRoute()?.let(navigator::replace) },
-            onDetails = { next.detailsRoute()?.let(navigator::replace) },
-            onClose = { closed = true },
+        AnimatedVisibility(
+            visible = seriesShown,
+            enter = slideInVertically { it / 2 } + fadeIn(),
+            exit = slideOutVertically { it / 2 } + fadeOut(),
+        ) {
+            EndOfBookCardContent(
+                state = shown,
+                onRead = { next.readRoute()?.let(navigator::replace) },
+                onDetails = { next.detailsRoute()?.let(navigator::replace) },
+                onClose = { closed = true },
+            )
+        }
+        NextReadCard(
+            nextRead,
+            onOpen = navigator::replace,
+            modifier = if (seriesShown) Modifier.padding(top = 8.dp) else Modifier,
+            visible = atEnd && !readClosed,
+            compact = true,
+            onClose = { readClosed = true },
         )
     }
 }
@@ -309,7 +332,7 @@ fun EndOfBookCardContent(state: SeriesNextState, onRead: () -> Unit, onDetails: 
  * (the comics card is 96%): the shadow would show through a translucent fill.
  */
 @Composable
-private fun EndSurface(content: @Composable () -> Unit) {
+internal fun EndSurface(content: @Composable () -> Unit) {
     val colors = OttershelfTheme.colors
     Surface(
         modifier = Modifier.widthIn(max = CARD_MAX_WIDTH).fillMaxWidth(),
@@ -323,7 +346,7 @@ private fun EndSurface(content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun CloseButton(onClose: () -> Unit, modifier: Modifier = Modifier) {
+internal fun CloseButton(onClose: () -> Unit, modifier: Modifier = Modifier) {
     val colors = OttershelfTheme.colors
     Box(
         modifier
@@ -338,7 +361,7 @@ private fun CloseButton(onClose: () -> Unit, modifier: Modifier = Modifier) {
 
 /** The reader cards' 36dp buttons: the accent fill (the comics' Read next), or card fill with a border. */
 @Composable
-private fun CompactButton(text: String, accent: Boolean, onClick: () -> Unit, onClickLabel: String, icon: String? = null) {
+internal fun CompactButton(text: String, accent: Boolean, onClick: () -> Unit, onClickLabel: String, icon: String? = null) {
     val colors = OttershelfTheme.colors
     val shape = RoundedCornerShape(OttershelfTheme.radii.md)
     val content = if (accent) colors.onPrimary else colors.foreground

@@ -52,7 +52,10 @@ import io.github.ottershelf.R
 import io.github.ottershelf.core.network.ApiJson
 import io.github.ottershelf.core.settings.ProgressUnit
 import io.github.ottershelf.core.tracking.FinishedTimer
+import io.github.ottershelf.feature.nextread.NextReadCard
+import io.github.ottershelf.feature.nextread.rememberNextRead
 import io.github.ottershelf.feature.seriesnext.NextInSeriesCard
+import io.github.ottershelf.feature.seriesnext.SeriesNextState
 import io.github.ottershelf.feature.seriesnext.rememberSeriesNextAfterSession
 import io.github.ottershelf.ui.components.AccentButton
 import io.github.ottershelf.ui.components.CardTitle
@@ -186,17 +189,26 @@ fun TimerResultScreen(route: Route.TimerResult, navigator: AppNavigator) {
     }
     // A session that reached the end finishes the book: the next in its series (feature.seriesnext).
     val seriesNext = rememberSeriesNextAfterSession(route.bookId, saved = state.summary?.outcome == SaveOutcome.Sent)
+    // ... and the Want to read list to pick the next book from (feature.nextread), queued offline too.
+    val nextRead = rememberNextRead(route.bookId, active = state.summary?.let { it.outcome != SaveOutcome.Rejected && it.reachedEnd } == true)
     TimerResultContent(
         state = state,
         onDone = { navigator.back() },
         onSave = viewModel::save,
         onDiscard = viewModel::discard,
         next = {
-            NextInSeriesCard(
-                seriesNext.state,
-                onRead = { seriesNext.readRoute()?.let(navigator::replace) },
-                onDetails = { seriesNext.detailsRoute()?.let(navigator::replace) },
-            )
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                NextInSeriesCard(
+                    seriesNext.state,
+                    onRead = { seriesNext.readRoute()?.let(navigator::replace) },
+                    onDetails = { seriesNext.detailsRoute()?.let(navigator::replace) },
+                )
+                NextReadCard(
+                    nextRead,
+                    onOpen = navigator::replace,
+                    modifier = if (seriesNext.state is SeriesNextState.Hidden) Modifier else Modifier.padding(top = 12.dp),
+                )
+            }
         },
     )
 }

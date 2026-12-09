@@ -5,6 +5,8 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -42,9 +44,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ottershelf.R
+import io.github.ottershelf.feature.seriesnext.CloseButton
+import io.github.ottershelf.feature.seriesnext.CompactButton
+import io.github.ottershelf.feature.seriesnext.EndSurface
 import io.github.ottershelf.ui.components.AccentButton
 import io.github.ottershelf.ui.components.BookCover
 import io.github.ottershelf.ui.components.DashCard
@@ -55,12 +61,20 @@ import io.github.ottershelf.ui.nav.Route
 import io.github.ottershelf.ui.theme.OttershelfTheme
 
 /**
- * "Your next read" (the finish celebration): a few covers from the user's Want to read list, how many
- * there are, Choose (the whole list in a sheet) and Spin (the cover wheel, with two books or more).
- * Nothing until the list is in, and nothing when it is empty. [onOpen]: a book's reader or page.
+ * "Your next read": a few covers from the user's Want to read list, how many there are, Choose (the
+ * whole list in a sheet) and Spin (the cover wheel, with two books or more). Nothing until the list is
+ * in, and nothing when it is empty or [visible] is false. [onOpen]: a book's reader or page.
+ * [compact]: the reader's last page (the end-of-book card's surface and buttons, with Close: [onClose]).
  */
 @Composable
-fun NextReadCard(ui: NextReadUi, onOpen: (Route) -> Unit, modifier: Modifier = Modifier) {
+fun NextReadCard(
+    ui: NextReadUi,
+    onOpen: (Route) -> Unit,
+    modifier: Modifier = Modifier,
+    visible: Boolean = true,
+    compact: Boolean = false,
+    onClose: () -> Unit = {},
+) {
     val books = (ui.state as? NextReadState.Books)?.books.orEmpty()
     var choosing by rememberSaveable { mutableStateOf(false) }
     var spinning by rememberSaveable { mutableStateOf(false) }
@@ -70,12 +84,16 @@ fun NextReadCard(ui: NextReadUi, onOpen: (Route) -> Unit, modifier: Modifier = M
     val shown = last[0]
 
     AnimatedVisibility(
-        visible = books.isNotEmpty(),
+        visible = visible && books.isNotEmpty(),
         modifier = modifier,
-        enter = expandVertically() + fadeIn(),
-        exit = shrinkVertically() + fadeOut(),
+        enter = if (compact) slideInVertically { it / 2 } + fadeIn() else expandVertically() + fadeIn(),
+        exit = if (compact) slideOutVertically { it / 2 } + fadeOut() else shrinkVertically() + fadeOut(),
     ) {
-        NextReadCardContent(shown, onChoose = { choosing = true }, onSpin = { spinning = true })
+        if (compact) {
+            NextReadEndCardContent(shown, onChoose = { choosing = true }, onSpin = { spinning = true }, onClose = onClose)
+        } else {
+            NextReadCardContent(shown, onChoose = { choosing = true }, onSpin = { spinning = true })
+        }
     }
 
     if (choosing && books.isNotEmpty()) {
@@ -91,32 +109,67 @@ fun NextReadCard(ui: NextReadUi, onOpen: (Route) -> Unit, modifier: Modifier = M
     }
 }
 
+/** Stateless: the reader's end-of-book card for [books] (at least one). */
+@Composable
+fun NextReadEndCardContent(books: List<WantToReadBook>, onChoose: () -> Unit, onSpin: () -> Unit, onClose: () -> Unit) {
+    EndSurface {
+        Column(Modifier.padding(12.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                CoverFan(books.take(3), width = 36.dp)
+                Column(Modifier.weight(1f).padding(start = 12.dp)) {
+                    Eyebrow()
+                    CountLine(books.size, Modifier.padding(top = 2.dp))
+                }
+                CloseButton(onClose, Modifier.padding(start = 4.dp))
+            }
+            Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
+                val choose = stringResource(R.string.nextread_choose)
+                CompactButton(choose, accent = false, onClick = onChoose, onClickLabel = choose)
+                if (books.size >= Wheel.MIN_SLICES) {
+                    val spin = stringResource(R.string.nextread_spin)
+                    CompactButton(spin, accent = true, onClick = onSpin, onClickLabel = spin, icon = "Dices")
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun Eyebrow() {
+    val colors = OttershelfTheme.colors
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        LucideIcon("BookMarked", contentDescription = null, tint = colors.primary, size = 13.dp)
+        Spacer(Modifier.width(6.dp))
+        Text(
+            text = stringResource(R.string.nextread_eyebrow).uppercase(LocalConfiguration.current.locales[0]),
+            style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp),
+            color = colors.primary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+@Composable
+private fun CountLine(count: Int, modifier: Modifier = Modifier) {
+    Text(
+        text = pluralStringResource(R.plurals.nextread_count, count, count),
+        modifier = modifier,
+        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold, lineHeight = 20.sp),
+        color = OttershelfTheme.colors.foreground,
+    )
+}
+
 /** Stateless: the card for [books] (at least one). */
 @Composable
 fun NextReadCardContent(books: List<WantToReadBook>, onChoose: () -> Unit, onSpin: () -> Unit, modifier: Modifier = Modifier) {
-    val colors = OttershelfTheme.colors
     DashCard(modifier.widthIn(max = CARD_MAX_WIDTH).fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CoverFan(books.take(3))
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    LucideIcon("BookMarked", contentDescription = null, tint = colors.primary, size = 13.dp)
-                    Spacer(Modifier.width(6.dp))
-                    Text(
-                        text = stringResource(R.string.nextread_eyebrow).uppercase(LocalConfiguration.current.locales[0]),
-                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.6.sp),
-                        color = colors.primary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                Text(
-                    text = pluralStringResource(R.plurals.nextread_count, books.size, books.size),
-                    modifier = Modifier.padding(top = 4.dp),
-                    style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold, lineHeight = 20.sp),
-                    color = colors.foreground,
-                )
+                Eyebrow()
+                CountLine(books.size, Modifier.padding(top = 4.dp))
                 Row(Modifier.padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (books.size >= Wheel.MIN_SLICES) {
                         AccentButton(stringResource(R.string.nextread_spin), onClick = onSpin, icon = "Dices")
@@ -130,7 +183,7 @@ fun NextReadCardContent(books: List<WantToReadBook>, onChoose: () -> Unit, onSpi
 
 /** Up to three covers, fanned. */
 @Composable
-private fun CoverFan(books: List<WantToReadBook>) {
+private fun CoverFan(books: List<WantToReadBook>, width: Dp = 48.dp) {
     val colors = OttershelfTheme.colors
     val shape = RoundedCornerShape(OttershelfTheme.radii.sm)
     Box {
@@ -143,7 +196,7 @@ private fun CoverFan(books: List<WantToReadBook>) {
                 seed = book.title ?: book.bookId.toString(),
                 modifier = Modifier
                     .padding(start = 14.dp * i, top = 4.dp * i)
-                    .width(48.dp - 4.dp * i)
+                    .width(width - 4.dp * i)
                     .border(1.dp, colors.background, shape),
                 shape = shape,
             )

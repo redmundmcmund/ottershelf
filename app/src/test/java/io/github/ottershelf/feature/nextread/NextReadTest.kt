@@ -155,31 +155,28 @@ class NextReadTest {
     private fun card(id: Long, status: String? = "want_to_read", hasCover: Boolean = true, files: List<BookFile> = listOf(BookFile(id * 10, "epub", "primary"))) =
         BookCard(id, "Book $id", authors = listOf("A", "B"), readStatus = status?.let { ReadStatusInfo(it) }, hasCover = hasCover, files = files)
 
-    private class FakeRemote(val books: List<BookCard>) : WantToReadRemote {
-        var asked = 0
-        override suspend fun wantToRead(size: Int): List<BookCard> {
-            asked = size
-            return books
-        }
-
-        override fun cover(card: BookCard): Any? = if (card.hasCover) "cover:${card.id}" else null
-    }
+    private val loader = WantToReadLoader(cover = { if (it.hasCover) "cover:${it.id}" else null })
 
     @Test
     fun `the list leaves out the finished book and anything no longer on Want to read`() = runTest {
-        val remote = FakeRemote(listOf(card(1), card(2), card(3, status = "reading"), card(2), card(4, status = null)))
-        val books = WantToReadLoader(remote).load(excludeId = 1)
+        val books = loader.books(listOf(card(1), card(2), card(3, status = "reading"), card(2), card(4, status = null)), excludeId = 1)
         assertEquals(listOf(2L, 4L), books.map { it.bookId })
-        assertEquals(WantToReadLoader.MAX_BOOKS, remote.asked)
     }
 
     @Test
     fun `a book carries its cover, its authors and the file Read opens`() = runTest {
-        val books = WantToReadLoader(FakeRemote(listOf(card(5), card(6, hasCover = false, files = emptyList())))).load(excludeId = null)
+        val books = loader.books(listOf(card(5), card(6, hasCover = false, files = emptyList())), excludeId = null)
         assertEquals("cover:5", books[0].cover)
         assertEquals("A, B", books[0].authors)
         assertEquals(50L, books[0].file?.id)
         assertNull(books[1].cover)
         assertNull(books[1].file)
+    }
+
+    @Test
+    fun `a status changed on the phone since takes the book off the list`() = runTest {
+        val changed = mapOf(2L to "reading")
+        val loader = WantToReadLoader(cover = { null }, statusOf = { id, server -> changed[id] ?: server })
+        assertEquals(listOf(1L), loader.books(listOf(card(1), card(2)), excludeId = null).map { it.bookId })
     }
 }

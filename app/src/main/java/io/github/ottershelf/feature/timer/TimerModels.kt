@@ -132,6 +132,10 @@ data class SessionSummary(
 ) {
     val minutes: Int get() = (activeSeconds / 60.0).roundToInt()
 
+    /** The session ended on the last page (or at 100%): it finished the book. */
+    val reachedEnd: Boolean
+        get() = (endPercent ?: 0.0) >= 100.0 || (endPage != null && total != null && total > 0 && endPage >= total)
+
     /** Pages read this session (can be negative after going back); null without both pages. */
     val pagesRead: Int? get() = if (startPage != null && endPage != null) endPage - startPage else null
 

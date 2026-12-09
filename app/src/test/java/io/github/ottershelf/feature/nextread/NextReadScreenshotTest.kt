@@ -1,5 +1,10 @@
 package io.github.ottershelf.feature.nextread
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.ottershelf.core.model.BookCard
 import io.github.ottershelf.core.model.BookFile
@@ -17,7 +22,8 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
 /**
- * Picking the next book from Want to read: the card on the finish celebration and the cover wheel,
+ * Picking the next book from Want to read: the card on the finish celebration, the reader's end-of-book
+ * card and the cover wheel,
  * at rest and stopped on a pick. Record with `--tests "*NextReadScreenshotTest"`.
  */
 @RunWith(AndroidJUnit4::class)
@@ -52,6 +58,15 @@ class NextReadScreenshotTest {
                 actions = BookTrackingActions.None,
             ) {
                 NextReadCardContent(books, onChoose = {}, onSpin = {})
+            }
+        }
+    }
+
+    @Test
+    fun endOfBook() = captureLightAndDark("nextread/end_of_book") {
+        WithFakeCovers {
+            Box(Modifier.fillMaxWidth().padding(12.dp)) {
+                NextReadEndCardContent(books, onChoose = {}, onSpin = {}, onClose = {})
             }
         }
     }

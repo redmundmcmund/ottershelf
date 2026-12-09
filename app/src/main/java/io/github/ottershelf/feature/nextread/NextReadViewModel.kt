@@ -8,21 +8,23 @@ import androidx.compose.runtime.remember
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
-import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import io.github.ottershelf.AppContainer
+import io.github.ottershelf.core.model.BookCard
 import io.github.ottershelf.feature.book.BookPreview
+import io.github.ottershelf.ui.components.coverModel
 import io.github.ottershelf.ui.nav.ReaderRouter
 import io.github.ottershelf.ui.nav.Route
 import io.github.ottershelf.ui.nav.appViewModel
 
 /** What the next-read card shows. */
 sealed interface NextReadState {
-    /** Nothing: still looking, offline, the list is empty, or it couldn't be fetched. */
+    /** Nothing: still looking, the list is empty, or it couldn't be fetched and none is kept. */
     data object Hidden : NextReadState
 
     /** The user's Want to read books, newest added first. */
@@ -30,13 +32,19 @@ sealed interface NextReadState {
 }
 
 /**
- * The user's Want to read list, offered when the user finishes [bookId] (the finish celebration).
- * It only reads: opening a book is the user's to do, and nothing here changes a status.
+ * The user's Want to read list, offered when the user finishes [bookId] (the finish celebration, the
+ * book page after Read is picked, the timer's result, the reader's last page). The list kept on the
+ * phone (AppContainer.wantToRead) shows at once, offline too; once online the shelf refreshes it. It only
+ * reads: opening a book is the user's to do, and nothing here changes a status.
  */
 class NextReadViewModel(private val container: AppContainer, private val bookId: Long) : ViewModel() {
 
-    private val loader = WantToReadLoader(ApiWantToReadRemote(container.api), downloaded = container.downloads::get)
     private val account = runCatching { container.session.accountKey() }.getOrNull()
+    private val loader = WantToReadLoader(
+        cover = { card -> runCatching { container.api.coverModel(card) }.getOrNull() },
+        downloaded = container.downloads::get,
+        statusOf = container.readingChanges::statusOf,
+    )
 
     private val _state = MutableStateFlow<NextReadState>(NextReadState.Hidden)
     val state: StateFlow<NextReadState> = _state.asStateFlow()
@@ -44,20 +52,22 @@ class NextReadViewModel(private val container: AppContainer, private val bookId:
     private var job: Job? = null
     private var loaded = false
 
-    /** Looks the list up once (again only after a failure). */
+    /** Shows the kept list, then refreshes it once the phone is online (again only after a failure). */
     fun load() {
-        if (loaded || job?.isActive == true || !container.online.value) return
+        if (loaded || job?.isActive == true) return
+        val shelf = container.wantToRead
         job = viewModelScope.launch {
-            val books = try {
-                loader.load(excludeId = bookId)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (_: Exception) {
-                return@launch
-            }
+            if (_state.value is NextReadState.Hidden) show(shelf.read()?.books.orEmpty())
+            container.online.first { it }
+            if (!shelf.refresh()) return@launch
             loaded = true
-            _state.value = if (books.isEmpty()) NextReadState.Hidden else NextReadState.Books(books)
+            show(shelf.read()?.books.orEmpty())
         }
+    }
+
+    private suspend fun show(cards: List<BookCard>) {
+        val books = loader.books(cards, excludeId = bookId)
+        _state.value = if (books.isEmpty()) NextReadState.Hidden else NextReadState.Books(books)
     }
 
     /** [book]'s reader, or null when no reader here opens any of its files. */
@@ -81,7 +91,7 @@ class NextReadUi(
     val detailsRoute: (WantToReadBook) -> Route,
 )
 
-/** The finish celebration: the user's Want to read list once [active] (the celebration is up). */
+/** The user's Want to read list for after [bookId], once [active] (the user has finished it). */
 @Composable
 fun rememberNextRead(bookId: Long, active: Boolean): NextReadUi {
     val viewModel = appViewModel(key = "next-read:$bookId") { NextReadViewModel(it, bookId) }

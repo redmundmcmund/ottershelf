@@ -227,8 +227,11 @@ fun BookDetailScreen(route: Route.BookDetail, navigator: AppNavigator) {
     val cover = rememberDetailCover(state.thumb)
     // The next book in the series, once the user has finished this one (feature.seriesnext).
     val seriesNext = rememberSeriesNext(route.bookId, state.book, state.status, finishing = tracking.celebration != null)
-    // The Want to read list to pick the next book from, on the finish celebration (feature.nextread).
-    val nextRead = rememberNextRead(route.bookId, active = tracking.celebration is CelebrationStep.Done)
+    // The Want to read list to pick the next book from (feature.nextread): on the finish celebration,
+    // and under the status buttons once the user picks Read there (until the status changes again).
+    var pickedRead by rememberSaveable { mutableStateOf(false) }
+    val readHere = pickedRead && state.status == ReadStatus.READ.value
+    val nextRead = rememberNextRead(route.bookId, active = tracking.celebration is CelebrationStep.Done || readHere)
     val askNotifications = rememberNotificationPermissionRequest()
     var dialog by rememberSaveable { mutableStateOf<DownloadAction?>(null) }
     val start = {
@@ -247,7 +250,10 @@ fun BookDetailScreen(route: Route.BookDetail, navigator: AppNavigator) {
                 ReaderRouter.route(state.bookId, target.fileId, target.format, state.title.orEmpty())?.let(navigator::navigate)
             }
         },
-        onPickStatus = viewModel::setStatus,
+        onPickStatus = {
+            pickedRead = it == ReadStatus.READ
+            viewModel.setStatus(it)
+        },
         onDownload = {
             when (val action = state.downloadAction) {
                 DownloadAction.Start -> start()
@@ -277,6 +283,7 @@ fun BookDetailScreen(route: Route.BookDetail, navigator: AppNavigator) {
                 onDetails = { seriesNext.detailsRoute()?.let(navigator::navigate) },
                 modifier = modifier,
             )
+            NextReadCard(nextRead, onOpen = navigator::navigate, modifier = modifier, visible = readHere && tracking.celebration == null)
         },
     )
 
@@ -341,7 +348,7 @@ fun BookDetailContent(
     trackingActions: BookTrackingActions = BookTrackingActions.None,
     /** The Highlights & notes card (feature.notes), under the files. */
     highlights: @Composable () -> Unit = {},
-    /** The next book in the series (feature.seriesnext), under the Read and status buttons; it applies the modifier. */
+    /** The next book in the series (feature.seriesnext) and the Want to read picker (feature.nextread), under the Read and status buttons; each applies the modifier. */
     seriesNext: @Composable (Modifier) -> Unit = {},
     // Today where the server splits days (Day N counts from a status date on the server's calendar).
     today: java.time.LocalDate = tracking?.let { java.time.LocalDate.now(it.zone) } ?: java.time.LocalDate.now(),

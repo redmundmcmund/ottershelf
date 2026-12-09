@@ -3,20 +3,11 @@ package io.github.ottershelf.feature.nextread
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import kotlinx.serialization.Serializable
 import io.github.ottershelf.core.download.DownloadedBook
 import io.github.ottershelf.core.format.BookFormats
 import io.github.ottershelf.core.model.BookCard
 import io.github.ottershelf.core.model.BookFile
 import io.github.ottershelf.core.model.ReadStatus
-import io.github.ottershelf.core.network.Api
-import io.github.ottershelf.core.network.ApiJson
-import io.github.ottershelf.feature.achievements.model.FilteredBookQuery
-import io.github.ottershelf.feature.achievements.model.QueryGroup
-import io.github.ottershelf.feature.achievements.model.QueryPage
-import io.github.ottershelf.feature.achievements.model.QueryRule
-import io.github.ottershelf.feature.achievements.model.QuerySort
-import io.github.ottershelf.ui.components.coverModel
 import kotlin.math.floor
 
 /**
@@ -30,50 +21,24 @@ data class WantToReadBook(val card: BookCard, val cover: Any?, val file: BookFil
     val authors: String? get() = card.authors.joinToString(", ").ifEmpty { null }
 }
 
-/** `POST books/query`'s page, the field read here. */
-@Serializable
-data class WantToReadPage(val items: List<BookCard> = emptyList())
-
-/** The server call the next-read picker makes (a fake in the tests). */
-interface WantToReadRemote {
-    /** The first [size] books on Want to read, newest added first. */
-    suspend fun wantToRead(size: Int): List<BookCard>
-
-    /** The cover model for [card] (a versioned thumbnail URL), or null without one. */
-    fun cover(card: BookCard): Any?
-}
-
-class ApiWantToReadRemote(private val api: Api) : WantToReadRemote {
-    override suspend fun wantToRead(size: Int): List<BookCard> {
-        val body = FilteredBookQuery(
-            filter = QueryGroup(rules = listOf(QueryRule.includesAny("readStatus", listOf(ReadStatus.WANT_TO_READ.value)))),
-            sort = listOf(QuerySort("addedAt", "desc"), QuerySort("title", "asc")),
-            pagination = QueryPage(0, size),
-        )
-        return api.send("POST", "books/query", ApiJson.encodeToJsonElement(FilteredBookQuery.serializer(), body)) {
-            ApiJson.decodeFromString(WantToReadPage.serializer(), it)
-        }.items
-    }
-
-    override fun cover(card: BookCard): Any? = runCatching { api.coverModel(card) }.getOrNull()
-}
-
 /**
- * The user's Want to read list for what to read next, without [excludeId] (the book just finished).
- * One page of [MAX_BOOKS] (the query's largest): far more than anyone picks from. [downloaded] gives
- * the copy kept on this phone (Downloads.get, read on [io]), so Read opens a comic's kept CBZ, as the
- * book page does. Throws the Api's exceptions.
+ * The user's Want to read list for what to read next, from [cards] (the list kept on the phone,
+ * WantToReadShelf), without [excludeId] (the book just finished) and anything whose status [statusOf]
+ * (the server's, or one set on this phone since: ReadingChanges.statusOf) says is no longer Want to
+ * read. [cover] gives a card's cover model; [downloaded] the copy kept on this phone (Downloads.get,
+ * read on [io]), so Read opens a comic's kept CBZ, as the book page does.
  */
 class WantToReadLoader(
-    private val remote: WantToReadRemote,
+    private val cover: (BookCard) -> Any?,
     private val downloaded: (bookId: Long) -> DownloadedBook? = { null },
+    private val statusOf: (bookId: Long, fromServer: String?) -> String? = { _, s -> s },
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    suspend fun load(excludeId: Long?): List<WantToReadBook> =
-        remote.wantToRead(MAX_BOOKS)
-            .filter { it.id != excludeId && it.readStatus?.status.let { s -> s == null || s == ReadStatus.WANT_TO_READ.value } }
+    suspend fun books(cards: List<BookCard>, excludeId: Long?): List<WantToReadBook> =
+        cards
+            .filter { it.id != excludeId && statusOf(it.id, it.readStatus?.status).let { s -> s == null || s == ReadStatus.WANT_TO_READ.value } }
             .distinctBy { it.id }
-            .map { card -> WantToReadBook(card, remote.cover(card), serverFile(card)?.let { readFile(card, it) }) }
+            .map { card -> WantToReadBook(card, cover(card), serverFile(card)?.let { readFile(card, it) }) }
 
     private fun serverFile(card: BookCard): BookFile? =
         if (card.status == null || card.status == PRESENT) BookFormats.pickFile(card.files) else null
@@ -85,9 +50,8 @@ class WantToReadLoader(
         return card.files.firstOrNull { it.id == copy.fileId } ?: file
     }
 
-    companion object {
-        const val MAX_BOOKS = 200
-        private const val PRESENT = "present"
+    private companion object {
+        const val PRESENT = "present"
     }
 }
 
