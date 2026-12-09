@@ -5,6 +5,7 @@ import io.github.ottershelf.core.model.BookCard
 import io.github.ottershelf.core.model.BookFile
 import io.github.ottershelf.core.model.ReadStatusInfo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -178,5 +179,27 @@ class NextReadTest {
         val changed = mapOf(2L to "reading")
         val loader = WantToReadLoader(cover = { null }, statusOf = { id, server -> changed[id] ?: server })
         assertEquals(listOf(1L), loader.books(listOf(card(1), card(2)), excludeId = null).map { it.bookId })
+    }
+
+    // --- finished somewhere else ---
+
+    private val today = java.time.LocalDate.of(2026, 12, 9)
+
+    private fun finished(on: String?, status: String = "read") =
+        BookCard(7, "Done", readStatus = ReadStatusInfo(status, finishedAt = on))
+
+    @Test
+    fun `a book finished in the last few days is offered once`() {
+        assertTrue(JustFinished.offer(finished("2026-12-09"), today) { false })
+        assertTrue(JustFinished.offer(finished("2026-12-06T00:00:00.000Z"), today) { false })
+        assertFalse(JustFinished.offer(finished("2026-12-09"), today) { it == 7L })
+    }
+
+    @Test
+    fun `an older finish, another status or no book is not offered`() {
+        assertFalse(JustFinished.offer(finished("2026-12-05"), today) { false })
+        assertFalse(JustFinished.offer(finished("2026-12-09", status = "reading"), today) { false })
+        assertFalse(JustFinished.offer(finished(null), today) { false })
+        assertFalse(JustFinished.offer(null, today) { false })
     }
 }

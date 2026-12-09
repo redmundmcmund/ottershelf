@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
@@ -74,6 +75,8 @@ fun NextReadCard(
     visible: Boolean = true,
     compact: Boolean = false,
     onClose: () -> Unit = {},
+    /** Over the card's content (not [compact]): the Dashboard's Finished line. */
+    header: (@Composable () -> Unit)? = null,
 ) {
     val books = (ui.state as? NextReadState.Books)?.books.orEmpty()
     var choosing by rememberSaveable { mutableStateOf(false) }
@@ -92,7 +95,7 @@ fun NextReadCard(
         if (compact) {
             NextReadEndCardContent(shown, onChoose = { choosing = true }, onSpin = { spinning = true }, onClose = onClose)
         } else {
-            NextReadCardContent(shown, onChoose = { choosing = true }, onSpin = { spinning = true })
+            NextReadCardContent(shown, onChoose = { choosing = true }, onSpin = { spinning = true }, header = header)
         }
     }
 
@@ -106,6 +109,42 @@ fun NextReadCard(
             onRead = { book -> ui.readRoute(book)?.let { spinning = false; onOpen(it) } },
             onDetails = { book -> spinning = false; onOpen(ui.detailsRoute(book)) },
         )
+    }
+}
+
+/**
+ * The Dashboard's card for [book], finished somewhere else: "Finished <title>" and Close over the
+ * Want to read list ([ui]). Opening a book from it, or Close, is [onDone] (it isn't offered again).
+ */
+@Composable
+fun FinishedNextReadCard(book: FinishedBook, ui: NextReadUi, onOpen: (Route) -> Unit, onDone: () -> Unit, modifier: Modifier = Modifier) {
+    NextReadCard(
+        ui,
+        onOpen = {
+            onDone()
+            onOpen(it)
+        },
+        modifier = modifier,
+        header = { FinishedHeader(book, onClose = onDone) },
+    )
+}
+
+/** Stateless: the Finished line, the book's cover, its title and Close. */
+@Composable
+fun FinishedHeader(book: FinishedBook, onClose: () -> Unit) {
+    val colors = OttershelfTheme.colors
+    val title = book.title ?: stringResource(R.string.nextread_untitled)
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        BookCover(model = book.cover, title = book.title, seed = book.title ?: book.bookId.toString(), modifier = Modifier.width(28.dp))
+        Text(
+            text = stringResource(R.string.nextread_finished, title),
+            modifier = Modifier.weight(1f).padding(start = 12.dp),
+            style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
+            color = colors.foreground,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        CloseButton(onClose, Modifier.padding(start = 4.dp))
     }
 }
 
@@ -162,8 +201,18 @@ private fun CountLine(count: Int, modifier: Modifier = Modifier) {
 
 /** Stateless: the card for [books] (at least one). */
 @Composable
-fun NextReadCardContent(books: List<WantToReadBook>, onChoose: () -> Unit, onSpin: () -> Unit, modifier: Modifier = Modifier) {
+fun NextReadCardContent(
+    books: List<WantToReadBook>,
+    onChoose: () -> Unit,
+    onSpin: () -> Unit,
+    modifier: Modifier = Modifier,
+    header: (@Composable () -> Unit)? = null,
+) {
     DashCard(modifier.widthIn(max = CARD_MAX_WIDTH).fillMaxWidth(), contentPadding = PaddingValues(12.dp)) {
+        header?.let {
+            it()
+            HorizontalDivider(Modifier.padding(vertical = 12.dp), color = OttershelfTheme.colors.border)
+        }
         Row(verticalAlignment = Alignment.CenterVertically) {
             CoverFan(books.take(3))
             Spacer(Modifier.width(12.dp))

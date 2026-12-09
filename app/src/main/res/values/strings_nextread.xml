@@ -17,6 +17,7 @@
     <string name="nextread_read">Read</string>
     <string name="nextread_details">Details</string>
     <string name="nextread_untitled">Untitled</string>
+    <string name="nextread_finished">Finished %1$s</string>
     <string name="nextread_close">Close</string>
     <!-- Accessibility: %1$s is a book's title. -->
     <string name="nextread_details_desc">Open %1$s</string>

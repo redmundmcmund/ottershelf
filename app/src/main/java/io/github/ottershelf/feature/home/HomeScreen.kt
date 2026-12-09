@@ -73,6 +73,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LifecycleStartEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.LocalPlatformContext
@@ -90,6 +92,11 @@ import io.github.ottershelf.feature.home.model.moved
 import io.github.ottershelf.feature.home.model.rowWrapsContent
 import io.github.ottershelf.feature.library.BookQuickViewModel
 import io.github.ottershelf.feature.library.BookQuickViewSheet
+import io.github.ottershelf.feature.nextread.FinishedNextReadCard
+import io.github.ottershelf.feature.nextread.JustFinishedViewModel
+import io.github.ottershelf.feature.nextread.NextReadState
+import io.github.ottershelf.feature.nextread.OfferedBooks
+import io.github.ottershelf.feature.nextread.rememberNextRead
 import io.github.ottershelf.feature.scan.ScanForTimerAction
 import io.github.ottershelf.feature.timer.RunningTimerViewModel
 import io.github.ottershelf.feature.timer.TimerBars
@@ -171,6 +178,17 @@ fun HomeScreen(navigator: AppNavigator, contentPadding: PaddingValues) {
     val timer = appViewModel { RunningTimerViewModel(it) }
     val runningTimer by timer.active.collectAsStateWithLifecycle()
     val unsavedTimer by timer.unsaved.collectAsStateWithLifecycle()
+    // A book finished somewhere else (the web, another phone): the Want to read list to pick the
+    // next one from, once (feature.nextread).
+    val justFinished = appViewModel {
+        JustFinishedViewModel(it, offered = OfferedBooks(this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]!!))
+    }
+    LifecycleResumeEffect(justFinished) {
+        justFinished.check()
+        onPauseOrDispose { }
+    }
+    val finishedBook by justFinished.state.collectAsStateWithLifecycle()
+    val finishedRead = rememberNextRead(finishedBook?.bookId ?: -1L, active = finishedBook != null, record = false)
     HomeContent(
         state = state,
         contentPadding = contentPadding,
@@ -200,6 +218,11 @@ fun HomeScreen(navigator: AppNavigator, contentPadding: PaddingValues) {
                     onTimer = { navigator.navigate(Route.Timer(it)) },
                     onUnsaved = { navigator.navigate(Route.TimerResult(it.bookId, it.sessionId)) },
                 )
+            }
+        },
+        finished = finishedBook?.takeIf { finishedRead.state is NextReadState.Books }?.let { book ->
+            {
+                FinishedNextReadCard(book, finishedRead, onOpen = navigator::navigate, onDone = justFinished::done)
             }
         },
         onTimer = { navigator.navigate(Route.Timer(it)) },
@@ -240,6 +263,8 @@ fun HomeContent(
     timerBookId: Long? = null,
     // The running timer bar, shown above the cards.
     timerBar: (@Composable () -> Unit)? = null,
+    /** At the top: a book finished somewhere else and the Want to read list after it (feature.nextread). */
+    finished: (@Composable () -> Unit)? = null,
     onTimer: (bookId: Long) -> Unit = {},
     // "Scan a book" on the Currently Reading card: the scanner picks the book to time (feature.scan).
     onScanForTimer: (() -> Unit)? = null,
@@ -316,8 +341,8 @@ fun HomeContent(
             val wide = maxWidth >= WIDE_DP.dp
             val compact = maxWidth < COMPACT_DP.dp
             val hasShelves = state.shelfConfigs.isNotEmpty()
-            val entries = remember(cards, arranging, state.editing, wide, timerBar != null, hasShelves) {
-                dashboardItems(cards, arranging, state.editing, wide, timerBar != null, hasShelves)
+            val entries = remember(cards, arranging, state.editing, wide, timerBar != null, hasShelves, finished != null) {
+                dashboardItems(cards, arranging, state.editing, wide, timerBar != null, hasShelves, finished != null)
             }
             if (anchor.editing != state.editing) {
                 anchor.editing = state.editing
@@ -347,6 +372,7 @@ fun HomeContent(
                 items(entries, key = { it.key }, contentType = { it.contentType }) { item ->
                     when (item) {
                         DashboardItem.Timer -> timerBar?.invoke()
+                        DashboardItem.Finished -> finished?.invoke()
                         DashboardItem.NoShelves -> NoShelves(onCustomise)
                         is DashboardItem.Arrange -> {
                             val index = arranging.indexOfFirst { it.key == item.card.key }
@@ -410,6 +436,11 @@ private sealed interface DashboardItem {
     }
 
 
+    data object Finished : DashboardItem {
+        override val key = "finished"
+        override val contentType = "finished"
+    }
+
     data object NoShelves : DashboardItem {
         override val key = "no-shelves"
         override val contentType = "no-shelves"
@@ -443,12 +474,14 @@ private fun dashboardItems(
     wide: Boolean,
     timer: Boolean,
     hasShelves: Boolean,
+    finished: Boolean = false,
 ): List<DashboardItem> = buildList {
     if (editing) {
         arranging.forEach { add(DashboardItem.Arrange(it)) }
         return@buildList
     }
     if (timer) add(DashboardItem.Timer)
+    if (finished) add(DashboardItem.Finished)
     cardRows(cards, twoColumns = wide) { (it as? HomeCard.Widget)?.type }.forEach { add(DashboardItem.Cards(it)) }
     if (hasShelves && cards.none { it is HomeCard.Shelf }) add(DashboardItem.NoShelves)
 }

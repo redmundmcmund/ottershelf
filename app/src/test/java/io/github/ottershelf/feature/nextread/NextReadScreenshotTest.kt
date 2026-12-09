@@ -72,6 +72,20 @@ class NextReadScreenshotTest {
     }
 
     @Test
+    fun finishedOnHome() = captureLightAndDark("nextread/finished_home") {
+        WithFakeCovers {
+            Box(Modifier.fillMaxWidth().padding(12.dp)) {
+                NextReadCardContent(
+                    books,
+                    onChoose = {},
+                    onSpin = {},
+                    header = { FinishedHeader(FinishedBook(BookCard(99, "The Lathe of Heaven"), fakeCover(1)), onClose = {}) },
+                )
+            }
+        }
+    }
+
+    @Test
     fun wheel() = captureLightAndDark("nextread/wheel") {
         WithFakeCovers {
             CoverWheelContent(books, onClose = {}, onRead = {}, onDetails = {})

@@ -6,6 +6,7 @@ import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.Job
@@ -37,7 +38,12 @@ sealed interface NextReadState {
  * phone (AppContainer.wantToRead) shows at once, offline too; once online the shelf refreshes it. It only
  * reads: opening a book is the user's to do, and nothing here changes a status.
  */
-class NextReadViewModel(private val container: AppContainer, private val bookId: Long) : ViewModel() {
+class NextReadViewModel(
+    private val container: AppContainer,
+    private val bookId: Long,
+    /** Where the list is offered after [bookId] here, recorded so the Dashboard doesn't offer it again; null not to. */
+    private val offered: OfferedBooks?,
+) : ViewModel() {
 
     private val account = runCatching { container.session.accountKey() }.getOrNull()
     private val loader = WantToReadLoader(
@@ -55,6 +61,7 @@ class NextReadViewModel(private val container: AppContainer, private val bookId:
     /** Shows the kept list, then refreshes it once the phone is online (again only after a failure). */
     fun load() {
         if (loaded || job?.isActive == true) return
+        account?.let { offered?.add(it, bookId) }
         val shelf = container.wantToRead
         job = viewModelScope.launch {
             if (_state.value is NextReadState.Hidden) show(shelf.read()?.books.orEmpty())
@@ -91,10 +98,15 @@ class NextReadUi(
     val detailsRoute: (WantToReadBook) -> Route,
 )
 
-/** The user's Want to read list for after [bookId], once [active] (the user has finished it). */
+/**
+ * The user's Want to read list for after [bookId], once [active] (the user has finished it). [record]:
+ * remember it was offered, so the Dashboard's Finished card leaves the book out (the card itself doesn't).
+ */
 @Composable
-fun rememberNextRead(bookId: Long, active: Boolean): NextReadUi {
-    val viewModel = appViewModel(key = "next-read:$bookId") { NextReadViewModel(it, bookId) }
+fun rememberNextRead(bookId: Long, active: Boolean, record: Boolean = true): NextReadUi {
+    val viewModel = appViewModel(key = "next-read:$bookId:$record") {
+        NextReadViewModel(it, bookId, if (record) this[ViewModelProvider.AndroidViewModelFactory.APPLICATION_KEY]?.let(::OfferedBooks) else null)
+    }
     LaunchedEffect(viewModel, active) { if (active) viewModel.load() }
     val state by viewModel.state.collectAsStateWithLifecycle()
     return remember(viewModel, state) { NextReadUi(state, viewModel::readRoute, viewModel::detailsRoute) }
