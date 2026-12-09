@@ -1,0 +1,3 @@
+- Want to read in the menu, kept on your phone so it's there offline
+- Your next read now comes up however you finish a book: at the end of the book, from the timer, or by marking it Read
+- The next-read wheel works offline too
