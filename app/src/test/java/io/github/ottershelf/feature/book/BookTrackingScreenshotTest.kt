@@ -132,6 +132,6 @@ internal val sampleTracking = BookTrackingUiState(
     ),
     settings = AppSettings(pageTotals = mapOf(1L to 212)),
     canRate = true,
-    rating = 4,
+    rating = 4.0,
     note = trackingBook.personalNote,
 )

@@ -40,7 +40,7 @@ class HistoryMathTest {
         assertEquals(LocalDate.of(2026, 9, 21), row.ended)
         assertEquals(19, row.days)
         assertEquals(1, row.readingNumber)
-        assertEquals(4, row.rating)
+        assertEquals(4.0, row.rating)
         assertEquals(1, HistoryMath.days(LocalDate.of(2026, 9, 3), LocalDate.of(2026, 9, 3)))
     }
 

@@ -49,7 +49,45 @@ internal data class SeriesNumber(val whole: String, val fraction: String?) : Com
  * server's contextual `seriesIndex`), [status] the user's read status (as the series list just said),
  * [readable] a reader here opens one of its files, and they are on the server's disk.
  */
-internal data class SeriesMember(val bookId: Long, val index: String?, val status: String?, val readable: Boolean)
+internal data class SeriesMember(
+    val bookId: Long,
+    val index: String?,
+    val status: String?,
+    val readable: Boolean,
+    /** `volume`, `chapter` or `issue` (3.11); null when unclassified or from older servers. */
+    val unit: String? = null,
+    /** A chapter's or issue's run, its volume (3.11). */
+    val run: String? = null,
+)
+
+/**
+ * Where a numbered book sits (3.11's series units): volumes and unclassified books share one
+ * sequence, as the server orders them; chapters have their own, numbered across volumes; issues have
+ * theirs, by run and then number (an issue's numbers start again in each volume). Books on the same
+ * place are copies of one volume. Without units (older servers) every book is in the first sequence.
+ */
+internal data class SeriesPlace(val track: Int, val run: SeriesNumber?, val number: SeriesNumber) : Comparable<SeriesPlace> {
+    override fun compareTo(other: SeriesPlace): Int {
+        if (track != other.track) return track.compareTo(other.track)
+        if (run != other.run) {
+            if (run == null) return -1
+            if (other.run == null) return 1
+            return run.compareTo(other.run)
+        }
+        return number.compareTo(other.number)
+    }
+
+    companion object {
+        fun of(index: String?, unit: String?, run: String?): SeriesPlace? {
+            val number = SeriesNumber.parse(index) ?: return null
+            return when (unit) {
+                "chapter" -> SeriesPlace(1, null, number)
+                "issue" -> SeriesPlace(2, SeriesNumber.parse(run), number)
+                else -> SeriesPlace(0, null, number)
+            }
+        }
+    }
+}
 
 /** What follows the book the user finished. */
 internal sealed interface SeriesPick {
@@ -91,18 +129,20 @@ internal object SeriesNext {
      *   a number has no next. Each counts as a volume of its own.
      * - Nothing after it and every volume read (at least two): [SeriesPick.AllRead].
      */
-    fun pick(currentId: Long, currentIndex: String?, members: List<SeriesMember>): SeriesPick {
+    fun pick(currentId: Long, currentIndex: String?, members: List<SeriesMember>, currentUnit: String? = null, currentRun: String? = null): SeriesPick {
         val current = members.firstOrNull { it.bookId == currentId }
-        val currentNumber = SeriesNumber.parse(current?.index ?: currentIndex)
+        val currentNumber = if (current != null) SeriesPlace.of(current.index ?: currentIndex, current.unit, current.run)
+        else SeriesPlace.of(currentIndex, currentUnit, currentRun)
         val others = members.filter { it.bookId != currentId }
 
-        val numbered = others.mapNotNull { m -> SeriesNumber.parse(m.index)?.let { it to m } }
+        val numbered = others.mapNotNull { m -> SeriesPlace.of(m.index, m.unit, m.run)?.let { it to m } }
             .groupBy({ it.first }, { it.second })
         val unnumbered = others.filter { SeriesNumber.parse(it.index) == null }
 
         if (currentNumber != null) {
+            // The next in the current book's own sequence: a chapter's next is a chapter.
             val next = numbered.entries
-                .filter { (number, _) -> number > currentNumber }
+                .filter { (place, _) -> place.track == currentNumber.track && place > currentNumber }
                 .sortedBy { it.key }
                 .firstOrNull { (_, copies) -> copies.none { isDone(it.status) } }
             if (next != null) {

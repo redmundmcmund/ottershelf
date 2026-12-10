@@ -51,6 +51,7 @@ import io.github.ottershelf.R
 import io.github.ottershelf.core.model.formatSeriesIndex
 import io.github.ottershelf.feature.nextread.NextReadCard
 import io.github.ottershelf.feature.nextread.rememberNextRead
+import io.github.ottershelf.ui.components.seriesPositionOf
 import io.github.ottershelf.ui.components.AccentButton
 import io.github.ottershelf.ui.components.BookCover
 import io.github.ottershelf.ui.components.DashCard
@@ -165,12 +166,18 @@ private fun Eyebrow(text: String, color: Color = OttershelfTheme.colors.primary)
     }
 }
 
-/** "Book 4 of The Oz Books", "Book 4" without the series' name, or the name alone without a number. */
+/**
+ * "Book 4 of The Oz Books", "Book 4" without the series' name, or the name alone without a number.
+ * A volume, chapter or issue (3.11) is labelled as such: "Ch. 93 · One Piece".
+ */
 @Composable
 private fun numberLine(next: NextBook): String? {
     val index = next.seriesIndex?.let(::formatSeriesIndex)
     val name = next.seriesName
+    val labelled = if (next.card.seriesUnit != null) seriesPositionOf(next.card) else null
     return when {
+        labelled != null && name != null -> stringResource(R.string.seriesnext_position_of, labelled, name)
+        labelled != null -> labelled
         index != null && name != null -> stringResource(R.string.seriesnext_book_of, index, name)
         index != null -> stringResource(R.string.seriesnext_book_n, index)
         else -> name

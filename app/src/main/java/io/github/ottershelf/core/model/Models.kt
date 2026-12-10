@@ -81,6 +81,8 @@ data class Library(
 data class AppInfo(
     /** The server's release, e.g. `v3.5.0`, or `Local build`. */
     val version: String? = null,
+    /** What the server supports (SERVER_FEATURES, e.g. `book-editions`); missing from older servers. */
+    val features: List<String> = emptyList(),
 )
 
 @Serializable
@@ -152,11 +154,21 @@ data class BookCard(
     val files: List<BookFile> = emptyList(),
     /** This user's own rating, 1..5 (the card query joins `user_book_ratings`); null if unrated. */
     val rating: Int? = null,
+    /** A half-star rating (3.12): 0.5, 1.5 ... 4.5, with [rating] rounded up; null for a whole one. */
+    val ratingExact: Double? = null,
+    /** What sets this edition apart ("Full Cast"); 3.10. */
+    val editionName: String? = null,
+    /** The other editions of this book the viewer can see, where it has any (3.10). */
+    val linked: CardLinks? = null,
     /**
      * The book itself on the server (`books.status`): `present`, `missing` (its files are gone from
      * disk until a rescan finds them) or `processing`; null when a route doesn't say.
      */
     val status: String? = null,
+    /** `volume`, `chapter` or `issue` ([seriesIndex]'s unit); null when unclassified or from servers before 3.11. */
+    val seriesUnit: String? = null,
+    /** The volume a chapter or issue belongs to (its run), as [seriesIndex] is written; 3.11. */
+    val seriesVolumeIndex: String? = null,
 )
 
 @Serializable
@@ -216,8 +228,16 @@ data class BookDetail(
     val readStatus: ReadStatusInfo? = null,
     val addedAt: String? = null,
     val updatedAt: String? = null,
-    /** This user's own rating, 1..5 (setting it needs `library_edit_metadata`). */
+    /** This user's own rating, 1..5 (setting it needs `library_edit_metadata` before 3.12). */
     val rating: Int? = null,
+    /** A half-star rating (3.12): 0.5, 1.5 ... 4.5, with [rating] rounded up; null for a whole one. */
+    val ratingExact: Double? = null,
+    /** What sets this edition apart ("Full Cast"); 3.10. */
+    val editionName: String? = null,
+    /** The other editions linked to this book that the viewer can see (BookOrbit's linked books). */
+    val linkedBooks: List<LinkedBook> = emptyList(),
+    /** This book drawn like [linkedBooks], to list it among them; null when it isn't linked (3.10). */
+    val linkSelf: LinkedBook? = null,
     /** This user's private note on the book (the web's "personal review"). */
     val personalNote: String? = null,
     /** Metadata fields an admin locked (BookMetadataLockField); a locked `rating` can't be set. */
@@ -242,9 +262,52 @@ data class ComicMetadata(
     val locations: List<String>? = null,
 )
 
-/** A series a book is in, and its number there (BookSeriesMembership, the fields used here). */
+/**
+ * A series a book is in, and its number there (BookSeriesMembership, the fields used here): [unit]
+ * (`volume`, `chapter`, `issue`) and [volumeIndex] (a chapter's or issue's run) from 3.11.
+ */
 @Serializable
-data class SeriesMembership(val seriesId: Long, val seriesName: String? = null, val seriesIndex: String? = null)
+data class SeriesMembership(
+    val seriesId: Long,
+    val seriesName: String? = null,
+    val seriesIndex: String? = null,
+    val unit: String? = null,
+    val volumeIndex: String? = null,
+)
+
+/** A card's other editions (BookCardLinkInfo, the field used here): [memberCount] includes the card's own book. */
+@Serializable
+data class CardLinks(val memberCount: Int = 0) {
+    /** How many editions the card stands for, when it stands for more than one; else 0. */
+    val editions: Int get() = if (memberCount > 1) memberCount else 0
+}
+
+/**
+ * An edition linked to a book (LinkedBookSummary). The fields after [isLead] come from 3.10 servers;
+ * [progress] is the viewer's own.
+ */
+@Serializable
+data class LinkedBook(
+    val bookId: Long,
+    val libraryId: Long? = null,
+    val libraryName: String = "",
+    val title: String? = null,
+    /** Lower case, primary first. */
+    val formats: List<String> = emptyList(),
+    val status: String? = null,
+    val isLead: Boolean = false,
+    val editionName: String? = null,
+    val publisher: String? = null,
+    val publishedYear: Int? = null,
+    val narrators: List<String> = emptyList(),
+    /** Changes when the cover does: a cache key for its thumbnail. */
+    val coverUpdatedAt: String? = null,
+    val progress: LinkedProgress? = null,
+    val lastReadAt: String? = null,
+)
+
+@Serializable
+data class LinkedProgress(val percentage: Double = 0.0, val finished: Boolean = false)
 
 /** `GET browse-counts`: the sidebar's Authors and Series badges (cached per user for 60s). */
 @Serializable
@@ -479,6 +542,53 @@ sealed class BookSource(val title: String) {
         }
     }
 }
+
+/** This user's rating as shown: the half-star one where there is one (3.12), else the whole one. */
+fun personalRating(rating: Int?, exact: Double?): Double? = exact ?: rating?.toDouble()
+
+val BookCard.personalRating: Double? get() = personalRating(rating, ratingExact)
+
+val BookDetail.personalRating: Double? get() = personalRating(rating, ratingExact)
+
+/**
+ * How a series position reads in each unit (string resources; see ui.components.rememberSeriesLabels).
+ * Each is a format with the number as `%1$s`; [issueInVolume] has the volume first, then the number.
+ */
+data class SeriesLabels(
+    val plain: String = "#%1${'$'}s",
+    val volume: String = "Vol. %1${'$'}s",
+    val chapter: String = "Ch. %1${'$'}s",
+    val issue: String = "#%1${'$'}s",
+    val issueInVolume: String = "v%2${'$'}s #%1${'$'}s",
+)
+
+/**
+ * A book's position in its series as the web app writes it (client series-unit-label.ts): `Vol. 3`,
+ * `Ch. 93`, `#5`, an issue in its run `v2 #3`, and an unclassified book (or any from a server
+ * before 3.11) `#5`.
+ */
+fun seriesPosition(index: String, unit: String?, volumeIndex: String?, labels: SeriesLabels = SeriesLabels()): String {
+    val number = formatSeriesIndex(index)
+    return when (unit) {
+        "volume" -> labels.volume.format(number)
+        "chapter" -> labels.chapter.format(number)
+        "issue" -> volumeIndex?.takeIf { it.isNotBlank() }
+            ?.let { labels.issueInVolume.format(number, formatSeriesIndex(it)) }
+            ?: labels.issue.format(number)
+        else -> labels.plain.format(number)
+    }
+}
+
+/** The book's position in its main series, with the unit its membership there gives (3.11). */
+fun BookDetail.seriesPosition(labels: SeriesLabels = SeriesLabels()): String? {
+    val index = seriesIndex ?: return null
+    val membership = seriesMemberships.firstOrNull { it.seriesId == seriesId }
+    return seriesPosition(index, membership?.unit, membership?.volumeIndex, labels)
+}
+
+/** A card's position in the series it is listed under (or its main series). */
+fun BookCard.seriesPosition(labels: SeriesLabels = SeriesLabels()): String? =
+    seriesIndex?.let { seriesPosition(it, seriesUnit, seriesVolumeIndex, labels) }
 
 /** A series position for display: `#4`, `#4.5`, `#1.10` (older saved copies may hold `4.0`). */
 fun formatSeriesIndex(raw: String): String {

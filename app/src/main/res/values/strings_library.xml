@@ -81,9 +81,8 @@
     <string name="library_view_more">More per row, smaller covers</string>
 
     <!-- A book as a row of the list view. -->
-    <string name="library_row_series">%1$s #%2$s</string>
+    <string name="library_row_series">%1$s %2$s</string>
     <string name="library_row_percent">%1$d%%</string>
-    <string name="library_rated">Rated %1$d of 5</string>
 
     <!-- The quick view (a long press on a cover). -->
     <string name="library_quick_read">Read</string>

@@ -45,7 +45,10 @@ data class BookTrackingUiState(
     val canRate: Boolean = false,
     /** The book's rating field is metadata-locked: the server would skip a new rating. */
     val ratingLocked: Boolean = false,
-    val rating: Int? = null,
+    /** 1..5, in halves where [halfStars]. */
+    val rating: Double? = null,
+    /** The server keeps half-star ratings (3.12). */
+    val halfStars: Boolean = false,
     val note: String? = null,
     val busy: Boolean = false,
     val timerHere: Boolean = false,

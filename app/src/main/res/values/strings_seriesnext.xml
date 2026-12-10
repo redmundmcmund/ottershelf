@@ -9,6 +9,8 @@
     <string name="seriesnext_book_of">Book %1$s of %2$s</string>
     <!-- The series' name isn't known. -->
     <string name="seriesnext_book_n">Book %1$s</string>
+    <!-- A labelled position (Vol. 3, Ch. 93) and the series' name. -->
+    <string name="seriesnext_position_of">%1$s · %2$s</string>
     <string name="seriesnext_untitled">Untitled</string>
     <string name="seriesnext_read">Read</string>
     <string name="seriesnext_details">Details</string>

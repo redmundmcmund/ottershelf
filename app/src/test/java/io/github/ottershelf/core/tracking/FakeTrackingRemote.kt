@@ -155,6 +155,14 @@ class FakeTrackingRemote : TrackingRemote {
         ratings += bookId to rating
     }
 
+    /** `PATCH books/:id/personal-rating` calls (3.12). */
+    val personalRatings = mutableListOf<Pair<Long, Double?>>()
+
+    override suspend fun setPersonalRating(bookId: Long, rating: Double?) {
+        check()
+        personalRatings += bookId to rating
+    }
+
     override suspend fun setPersonalNote(bookId: Long, note: String?) {
         check()
         notes += bookId to note

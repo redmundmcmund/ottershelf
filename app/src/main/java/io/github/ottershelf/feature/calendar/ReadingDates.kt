@@ -280,6 +280,7 @@ object ReadingDates {
         addedAt = book.addedAt,
         updatedAt = book.updatedAt,
         rating = book.rating?.toDouble(),
+        ratingExact = book.ratingExact,
         readStatus = book.readStatus,
     )
 

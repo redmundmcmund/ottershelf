@@ -214,4 +214,35 @@ class SeriesNextTest {
         assertFalse(SeriesNext.isDone("abandoned"))
         assertFalse(SeriesNext.isDone(null))
     }
+
+    // --- series units (3.11) ---------------------------------------------------------------------
+
+    private fun u(id: Long, index: String, unit: String?, run: String? = null, status: String? = null) =
+        SeriesMember(id, index, status, readable = true, unit = unit, run = run)
+
+    @Test
+    fun `a chapter and a volume on one number are not copies of each other`() {
+        val members = listOf(u(1, "3", "volume"), u(2, "3", "chapter"), u(3, "4", "chapter"), u(4, "4", "volume"))
+        assertEquals(SeriesPick.Next(3), SeriesNext.pick(2, null, members))
+        assertEquals(SeriesPick.Next(4), SeriesNext.pick(1, null, members))
+    }
+
+    @Test
+    fun `unclassified books share the volumes' sequence`() {
+        val members = listOf(u(1, "1", "volume"), u(2, "2", null), u(3, "2", "chapter"))
+        assertEquals(SeriesPick.Next(2), SeriesNext.pick(1, null, members))
+    }
+
+    @Test
+    fun `issues go run by run`() {
+        val members = listOf(u(1, "2", "issue", "1"), u(2, "1", "issue", "2"), u(3, "3", "issue", "2"))
+        assertEquals(SeriesPick.Next(2), SeriesNext.pick(1, null, members))
+        assertEquals(SeriesPick.Next(3), SeriesNext.pick(2, null, members))
+    }
+
+    @Test
+    fun `the current book's unit comes from its page when the list hasn't got it`() {
+        val members = listOf(u(2, "4", "volume"), u(3, "5", "chapter"))
+        assertEquals(SeriesPick.Next(3), SeriesNext.pick(1, "4", members, currentUnit = "chapter"))
+    }
 }

@@ -96,10 +96,12 @@ import coil3.toBitmap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import io.github.ottershelf.R
+import io.github.ottershelf.core.model.LinkedBook
 import io.github.ottershelf.core.model.AuthorRef
 import io.github.ottershelf.core.model.BookDetail
 import io.github.ottershelf.core.model.ReadStatus
-import io.github.ottershelf.core.model.formatSeriesIndex
+import io.github.ottershelf.core.model.seriesPosition
+import io.github.ottershelf.ui.components.rememberSeriesLabels
 import io.github.ottershelf.feature.collections.CollectionPrompt
 import io.github.ottershelf.feature.nextread.NextReadCard
 import io.github.ottershelf.feature.nextread.rememberNextRead
@@ -270,6 +272,8 @@ fun BookDetailScreen(route: Route.BookDetail, navigator: AppNavigator) {
         onRetry = viewModel::load,
         onEdit = { navigator.navigate(Route.BookEdit(route.bookId)) },
         onAddToCollection = { CollectionPrompt.add(listOf(route.bookId), state.title) },
+        editionCover = { viewModel.editionCover(it) },
+        onEdition = { navigator.navigate(Route.BookDetail(it)) },
         tracking = tracking,
         trackingActions = trackingActions,
         highlights = {
@@ -344,6 +348,9 @@ fun BookDetailContent(
     /** Edit details (feature.bookedit): the toolbar's pencil, shown when [BookDetailUiState.canEdit]. */
     onEdit: () -> Unit = {},
     onAddToCollection: () -> Unit = {},
+    /** The book's other editions (BookOrbit's linked books): a cover for one, and opening its page. */
+    editionCover: (LinkedBook) -> Any? = { null },
+    onEdition: (Long) -> Unit = {},
     tracking: BookTrackingUiState? = null,
     trackingActions: BookTrackingActions = BookTrackingActions.None,
     /** The Highlights & notes card (feature.notes), under the files. */
@@ -427,6 +434,7 @@ fun BookDetailContent(
                     if (book != null) {
                         Description(book)
                         Files(book)
+                        if (!state.offlineCopy) OtherEditions(book, editionCover, onEdition)
                         highlights()
                     }
                     if (book != null && tracking != null) {
@@ -573,7 +581,7 @@ private fun Header(state: BookDetailUiState, onAuthor: (AuthorRef) -> Unit, onSe
     book?.seriesName?.let { name ->
         val clickable = book.seriesId != null
         Text(
-            text = book.seriesIndex?.let { stringResource(R.string.book_series_with_index, name, formatSeriesIndex(it)) } ?: name,
+            text = book.seriesPosition(rememberSeriesLabels())?.let { stringResource(R.string.book_series_with_index, name, it) } ?: name,
             modifier = Modifier
                 .padding(top = 10.dp)
                 .clip(CircleShape)

@@ -25,8 +25,10 @@ data class HistoryCard(
     val hasCover: Boolean = false,
     val addedAt: String? = null,
     val updatedAt: String? = null,
-    /** The user's own rating (user_book_ratings), 1..5. */
+    /** The user's own rating (user_book_ratings), 1..5; whole on servers since 3.12, see [ratingExact]. */
     val rating: Double? = null,
+    /** A half-star rating (3.12), with [rating] rounded; null for a whole one. */
+    val ratingExact: Double? = null,
     val readStatus: ReadStatusInfo? = null,
 ) {
     /**
@@ -93,8 +95,8 @@ data class HistoryEntry(
     val readingNumber: Int,
     /** Days it took, both ends counted (1 when started and finished the same day); for an open reading, Day N so far. */
     val days: Int?,
-    /** The user's rating, 1..5. */
-    val rating: Int?,
+    /** The user's rating, 1..5, in halves where the server keeps them. */
+    val rating: Double?,
 ) {
     val isOpen: Boolean get() = outcome == HistoryOutcome.READING || outcome == HistoryOutcome.ON_HOLD
     val isReread: Boolean get() = readingNumber >= 2
@@ -179,7 +181,7 @@ object HistoryMath {
                 outcome = outcome,
                 readingNumber = completed + 1,
                 days = days(started, if (a.outcome == null) today else ended),
-                rating = card.rating?.roundToInt()?.takeIf { it in 1..5 },
+                rating = (card.ratingExact ?: card.rating)?.takeIf { it in 0.5..5.0 },
             )
             if (a.outcome == AttemptOutcome.COMPLETED) completed++
             entry

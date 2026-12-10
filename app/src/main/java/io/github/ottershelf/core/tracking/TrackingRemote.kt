@@ -50,6 +50,12 @@ interface TrackingRemote {
 
     // rating and review
     suspend fun setRating(bookId: Long, rating: Int?)
+
+    /**
+     * `PATCH books/:id/personal-rating` (3.12, `personal-book-rating`): 0.5..5 in halves, or null.
+     * Open to every reader of the book. Older servers: [setRating], rounded up.
+     */
+    suspend fun setPersonalRating(bookId: Long, rating: Double?) = setRating(bookId, rating?.let { kotlin.math.ceil(it).toInt() })
     suspend fun setPersonalNote(bookId: Long, note: String?)
 
     // statistics
@@ -108,6 +114,11 @@ internal object TrackingBodies {
     fun rating(bookId: Long, rating: Int?): JsonObject = buildJsonObject {
         put("bookIds", buildJsonArray { add(JsonPrimitive(bookId)) })
         put("rating", rating?.let(::JsonPrimitive) ?: JsonNull)
+    }
+
+    /** A whole number goes as one (`4`, not `4.0`). */
+    fun personalRating(rating: Double?): JsonObject = buildJsonObject {
+        put("rating", rating?.let { if (it % 1.0 == 0.0) JsonPrimitive(it.toInt()) else JsonPrimitive(it) } ?: JsonNull)
     }
 
     fun note(note: String?): JsonObject = buildJsonObject { put("note", note?.let(::JsonPrimitive) ?: JsonNull) }
@@ -187,6 +198,10 @@ class ApiTrackingRemote(
 
     override suspend fun setRating(bookId: Long, rating: Int?) =
         sendNoContent("POST", "books/bulk-set-rating", TrackingBodies.rating(bookId, rating))
+
+    override suspend fun setPersonalRating(bookId: Long, rating: Double?) =
+        // Answers with the whole BookDetail; the book page reloads it itself.
+        sendNoContent("PATCH", "books/$bookId/personal-rating", TrackingBodies.personalRating(rating))
 
     override suspend fun setPersonalNote(bookId: Long, note: String?) {
         // Answers with the whole BookDetail; the book page reloads it itself.

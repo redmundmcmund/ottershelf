@@ -148,7 +148,7 @@ class WantToReadShelfTest {
                 return BooksPage(listOf(book(9)), 1, 0, body.pagination.size)
             }
 
-            override suspend fun routeBooks(path: String, page: Int, size: Int, sort: String, order: String) = error("unused")
+            override suspend fun routeBooks(path: String, page: Int, size: Int, sort: String, order: String, collapseLinked: Boolean) = error("unused")
         }
         val offline = object : WantToReadOffline {
             override suspend fun copy() = listOf(book(2, "B"), book(1, "A"))

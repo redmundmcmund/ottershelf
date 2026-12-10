@@ -45,7 +45,7 @@ data class BookmoryUiState(
  */
 class BookmoryImportViewModel(private val container: AppContainer) : ViewModel() {
 
-    private val remote: BookmoryRemote = ApiBookmoryRemote(container.api, container.tracking, { container.auth.user.value }, container.libraryRoles)
+    private val remote: BookmoryRemote = ApiBookmoryRemote(container.api, container.tracking, { container.auth.user.value }, container.libraryRoles, container.serverFeatures::load)
     private val importer = BookmoryImporter(remote)
 
     private val _state = MutableStateFlow(BookmoryUiState())

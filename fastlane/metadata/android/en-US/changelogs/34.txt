@@ -1,0 +1,5 @@
+- Half-star ratings, on BookOrbit 3.12 and later
+- On BookOrbit 3.12, anyone who can read a book can rate it
+- Editions of a book show as one card, and the book page lists its other editions
+- Series show volumes, chapters and issues: Vol. 3, Ch. 93, v2 #3
+- Next in series keeps volumes and chapters apart

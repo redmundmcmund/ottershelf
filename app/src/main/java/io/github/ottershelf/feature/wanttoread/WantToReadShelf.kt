@@ -45,6 +45,8 @@ class WantToReadShelf(
     private val scope: CoroutineScope,
     private val io: CoroutineDispatcher = Dispatchers.IO,
     private val now: () -> Long = System::currentTimeMillis,
+    /** Whether the server folds linked editions into one card (core.network.ServerFeatures). */
+    private val collapseLinked: suspend () -> Boolean = { false },
 ) {
     private val lock = Mutex()
 
@@ -112,10 +114,11 @@ class WantToReadShelf(
 
     private suspend fun fetchAll(): List<BookCard> {
         val segment = querySegments(ListSort(SortField.ADDED, descending = true), ReadStatus.WANT_TO_READ).single()
+        val fold = runCatching { collapseLinked() }.getOrDefault(false)
         val books = ArrayList<BookCard>()
         var page = 0
         while (books.size < MAX_BOOKS) {
-            val result = fetch(ListQueryBody(segment.sort, QueryPage(page, PAGE), segment.filter))
+            val result = fetch(ListQueryBody(segment.sort, QueryPage(page, PAGE), segment.filter, collapseLinked = fold.takeIf { it }))
             books += result.items
             if (result.items.size < PAGE || books.size >= result.total) break
             page++

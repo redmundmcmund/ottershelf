@@ -50,6 +50,7 @@ import androidx.compose.ui.unit.sp
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.ottershelf.ui.components.RatingStars
 import io.github.ottershelf.R
 import io.github.ottershelf.core.model.ReadStatus
 import io.github.ottershelf.core.tracking.AttemptOutcome
@@ -394,7 +395,9 @@ private fun HistoryRow(
                     if (entry.isReread) {
                         Pill(stringResource(R.string.history_reread, entry.readingNumber), background = colors.accentTint, color = colors.primary)
                     }
-                    entry.rating?.let { Stars(it) }
+                    entry.rating?.let {
+                        RatingStars(it, Modifier.padding(start = 2.dp), color = OttershelfTheme.colors.warning)
+                    }
                 }
             }
         }
@@ -462,21 +465,6 @@ private fun Pill(text: String, background: androidx.compose.ui.graphics.Color, c
         modifier = Modifier.background(background, CircleShape).padding(horizontal = 8.dp, vertical = 1.dp),
         style = MaterialTheme.typography.labelSmall.copy(fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.SemiBold),
         color = color,
-        maxLines = 1,
-    )
-}
-
-/** The user's rating as five small stars, the given ones in the warning (amber) colour. */
-@Composable
-private fun Stars(rating: Int) {
-    val colors = OttershelfTheme.colors
-    val description = stringResource(R.string.history_rating, rating)
-    Text(
-        buildString { repeat(5) { append(if (it < rating) '★' else '☆') } },
-        style = MaterialTheme.typography.labelSmall.copy(fontSize = 12.sp, lineHeight = 15.sp, letterSpacing = 0.5.sp),
-        color = colors.warning,
-        // For TalkBack: "Rated 4 of 5" rather than the star characters.
-        modifier = Modifier.padding(start = 2.dp).clearAndSetSemantics { contentDescription = description },
         maxLines = 1,
     )
 }

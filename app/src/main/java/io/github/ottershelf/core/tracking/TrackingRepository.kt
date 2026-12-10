@@ -12,6 +12,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asSharedFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -25,6 +26,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+import io.github.ottershelf.core.network.ServerFeatures
 import io.github.ottershelf.core.model.AuthUser
 import io.github.ottershelf.core.model.ReadStatus
 import io.github.ottershelf.core.model.UserSettings
@@ -90,11 +92,20 @@ class TrackingRepository(
     /** Schedules a background flush (WorkManager, when connected). */
     private val onQueued: () -> Unit,
     private val clock: () -> Long = System::currentTimeMillis,
+    /** What the server supports (core.network.ServerFeatures): how a rating is set. */
+    private val features: StateFlow<Set<String>> = MutableStateFlow(emptySet()),
 ) {
-    /** Whether this user may set a rating (`library_edit_metadata`, not a demo account). */
-    val canRate: StateFlow<Boolean> = account
-        .map { canRate(it) }
-        .stateIn(scope, SharingStarted.Eagerly, canRate(account.value))
+    /**
+     * Whether this user may set a rating: anyone signed in where the server has the personal rating
+     * route, else `library_edit_metadata` and not a demo account (`bulk-set-rating`).
+     */
+    val canRate: StateFlow<Boolean> = combine(account, features) { user, f -> canRate(user, f) }
+        .stateIn(scope, SharingStarted.Eagerly, canRate(account.value, features.value))
+
+    /** Whether ratings go in halves (0.5..5) on this server. */
+    val halfStars: StateFlow<Boolean> = features
+        .map { ServerFeatures.HALF_STAR_RATINGS in it }
+        .stateIn(scope, SharingStarted.Eagerly, ServerFeatures.HALF_STAR_RATINGS in features.value)
 
     private val _version = MutableStateFlow(0)
 
@@ -617,10 +628,17 @@ class TrackingRepository(
         return result
     }
 
-    /** Sets this user's own rating (1..5, null for none). Only when [canRate]. */
-    suspend fun setRating(bookId: Long, rating: Int?) {
-        require(rating == null || rating in 1..5) { "rating must be 1..5" }
-        remote.setRating(bookId, rating)
+    /**
+     * Sets this user's own rating (1..5, in halves where the server takes them; null for none).
+     * Only when [canRate]. The personal rating route where the server has it, else bulk-set-rating
+     * (a half is rounded up there, as the server keeps it).
+     */
+    suspend fun setRating(bookId: Long, rating: Double?) {
+        require(rating == null || (rating in 0.5..5.0 && rating * 2 % 1.0 == 0.0)) { "rating must be 0.5..5 in halves" }
+        val f = features.value
+        val value = if (ServerFeatures.HALF_STAR_RATINGS in f) rating else rating?.let { kotlin.math.ceil(it) }
+        if (ServerFeatures.PERSONAL_BOOK_RATING in f) remote.setPersonalRating(bookId, value)
+        else remote.setRating(bookId, value?.toInt()?.coerceIn(1, 5))
         changed(bookId)
     }
 
@@ -679,9 +697,15 @@ class TrackingRepository(
         const val LIBRARY_EDIT_METADATA = "library_edit_metadata"
         const val DEMO_RESTRICTED = "demo_restricted"
 
-        /** `bulk-set-rating` needs library_edit_metadata and is refused for demo accounts. */
-        fun canRate(user: AuthUser?): Boolean =
-            user != null && (user.isSuperuser || (LIBRARY_EDIT_METADATA in user.permissions && DEMO_RESTRICTED !in user.permissions))
+        /**
+         * The personal rating route (3.12) is open to every reader; `bulk-set-rating` needs
+         * library_edit_metadata and is refused for demo accounts.
+         */
+        fun canRate(user: AuthUser?, features: Set<String> = emptySet()): Boolean = when {
+            user == null -> false
+            ServerFeatures.PERSONAL_BOOK_RATING in features -> true
+            else -> user.isSuperuser || (LIBRARY_EDIT_METADATA in user.permissions && DEMO_RESTRICTED !in user.permissions)
+        }
 
         private fun round2(value: Double) = Math.round(value * 100.0) / 100.0
     }

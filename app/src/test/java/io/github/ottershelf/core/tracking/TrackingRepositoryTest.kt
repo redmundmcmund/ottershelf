@@ -10,6 +10,7 @@ import kotlinx.coroutines.test.runTest
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.int
+import io.github.ottershelf.core.network.ServerFeatures
 import io.github.ottershelf.core.model.AuthUser
 import io.github.ottershelf.core.sync.ReadingChanges
 import io.github.ottershelf.core.util.IsoTime
@@ -35,7 +36,11 @@ class TrackingRepositoryTest {
         val account: MutableStateFlow<AuthUser?>,
     )
 
-    private fun TestScope.setup(store: MemoryStore = MemoryStore(), remote: FakeTrackingRemote = FakeTrackingRemote()): Setup {
+    private fun TestScope.setup(
+        store: MemoryStore = MemoryStore(),
+        remote: FakeTrackingRemote = FakeTrackingRemote(),
+        features: MutableStateFlow<Set<String>> = MutableStateFlow(emptySet()),
+    ): Setup {
         val changes = ReadingChanges()
         val queued = intArrayOf(0)
         val account = MutableStateFlow<AuthUser?>(remote.user)
@@ -49,6 +54,7 @@ class TrackingRepositoryTest {
             scope = backgroundScope,
             onQueued = { queued[0]++ },
             clock = { now },
+            features = features,
         )
         repo.start()
         runCurrent()
@@ -359,6 +365,54 @@ class TrackingRepositoryTest {
         assertEquals(24, config["readingGoal"]!!.jsonPrimitive.int)
         assertTrue("other dashboard settings kept", config.containsKey("libraryIds"))
         assertEquals(24, s.repo.yearlyGoal())
+    }
+
+    @Test
+    fun aHalfStarGoesToThePersonalRatingRouteWhereTheServerHasIt() = runTest {
+        val features = MutableStateFlow(setOf(ServerFeatures.HALF_STAR_RATINGS, ServerFeatures.PERSONAL_BOOK_RATING))
+        val s = setup(features = features)
+        s.repo.setRating(7, 3.5)
+        s.repo.setRating(7, 4.0)
+        s.repo.setRating(7, null)
+        assertEquals(listOf(7L to 3.5, 7L to 4.0, 7L to null), s.remote.personalRatings)
+        assertTrue(s.remote.ratings.isEmpty())
+        assertEquals("""{"rating":3.5}""", TrackingBodies.personalRating(3.5).toString())
+        assertEquals("""{"rating":4}""", TrackingBodies.personalRating(4.0).toString())
+        assertEquals("""{"rating":null}""", TrackingBodies.personalRating(null).toString())
+    }
+
+    @Test
+    fun olderServersGetWholeStarsThroughBulkSetRating() = runTest {
+        val s = setup()
+        s.repo.setRating(7, 3.5)
+        s.repo.setRating(7, 2.0)
+        assertEquals(listOf(7L to 4, 7L to 2), s.remote.ratings)
+        assertTrue(s.remote.personalRatings.isEmpty())
+        assertFalse(s.repo.halfStars.value)
+    }
+
+    @Test
+    fun theRouteWithoutHalvesRoundsUp() = runTest {
+        val s = setup(features = MutableStateFlow(setOf(ServerFeatures.PERSONAL_BOOK_RATING)))
+        s.repo.setRating(7, 2.5)
+        assertEquals(listOf(7L to 3.0), s.remote.personalRatings)
+    }
+
+    @Test
+    fun anyReaderMayRateWhereTheServerHasThePersonalRoute() = runTest {
+        val reader = AuthUser(1, "a")
+        assertFalse(TrackingRepository.canRate(reader))
+        assertTrue(TrackingRepository.canRate(reader, setOf(ServerFeatures.PERSONAL_BOOK_RATING)))
+        assertFalse(TrackingRepository.canRate(null, setOf(ServerFeatures.PERSONAL_BOOK_RATING)))
+
+        val features = MutableStateFlow<Set<String>>(emptySet())
+        val remote = FakeTrackingRemote().apply { user = reader }
+        val s = setup(remote = remote, features = features)
+        assertFalse(s.repo.canRate.value)
+        features.value = setOf(ServerFeatures.PERSONAL_BOOK_RATING, ServerFeatures.HALF_STAR_RATINGS)
+        runCurrent()
+        assertTrue(s.repo.canRate.value)
+        assertTrue(s.repo.halfStars.value)
     }
 
     @Test

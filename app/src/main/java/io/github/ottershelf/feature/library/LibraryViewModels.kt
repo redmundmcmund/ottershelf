@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import io.github.ottershelf.core.network.ServerFeatures
 import io.github.ottershelf.AppContainer
 import io.github.ottershelf.core.model.AuthorSummary
 import io.github.ottershelf.core.model.BookCard
@@ -167,6 +168,11 @@ class BookListViewModel(
     private val viewPrefs = LibraryViewPrefs(container.settings) { container.session.accountKey() }
     private val remote = ApiBookListRemote(container.api)
 
+    /** Linked editions folded into one card where the server does it (not asked while offline). */
+    private val foldEditions: suspend () -> Boolean = {
+        container.online.value && ServerFeatures.BOOK_EDITIONS in container.serverFeatures.load()
+    }
+
     /** Want to read falls back to the phone's copy offline, and keeps it fresh. */
     private val offline = if (kind == ListKind.WANT_TO_READ) {
         object : WantToReadOffline {
@@ -211,7 +217,7 @@ class BookListViewModel(
             // Both before the first page, so it shows in the user's view straight away.
             _view.value = viewPrefs.load(prefsKey)
             val stored = prefs.load(prefsKey, kind)
-            loader = BookListLoader(remote, source, stored, query, offline)
+            loader = BookListLoader(remote, source, stored, query, offline, foldEditions)
             _sort.value = stored
             pager.start()
         }
@@ -229,7 +235,7 @@ class BookListViewModel(
         val current = _sort.value ?: return
         if (next == current) return
         _sort.value = next
-        loader = BookListLoader(remote, source, next, query, offline)
+        loader = BookListLoader(remote, source, next, query, offline, foldEditions)
         _resets.trySend(Unit)
         pager.restart()
         container.appScope.launch { prefs.save(prefsKey, next, kind) }

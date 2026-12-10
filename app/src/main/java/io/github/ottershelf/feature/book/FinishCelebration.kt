@@ -45,6 +45,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import io.github.ottershelf.ui.components.StarRating
 import io.github.ottershelf.R
 import io.github.ottershelf.ui.components.AccentButton
 import io.github.ottershelf.ui.components.BookCover
@@ -159,6 +160,7 @@ private fun RateStep(title: String?, cover: Any?, tracking: BookTrackingUiState,
             modifier = Modifier.padding(top = 14.dp),
             size = 40.dp,
             enabled = !tracking.ratingLocked,
+            halves = tracking.halfStars,
         )
         if (tracking.ratingLocked) RatingLockedNote(Modifier.padding(top = 6.dp))
     }

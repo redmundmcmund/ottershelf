@@ -16,6 +16,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import io.github.ottershelf.core.model.personalRating
 import io.github.ottershelf.AppContainer
 import io.github.ottershelf.R
 import io.github.ottershelf.core.model.BookDetail
@@ -51,14 +52,14 @@ interface BookTrackingActions {
     /** Moves [session] to start at [startMs], keeping its duration. */
     fun moveSession(session: BookSession, startMs: Long) {}
     fun addPastRead(startedOn: LocalDate?, endedOn: LocalDate, outcome: String) {}
-    /** 1..5, or null for none. */
-    fun setRating(rating: Int?) {}
+    /** 1..5 (in halves where the server keeps them), or null for none. */
+    fun setRating(rating: Double?) {}
     fun saveNote(note: String) {}
     fun retryTracking() {}
 
     // The finish flow
     fun celebrationContinue() {}
-    fun celebrationSave(rating: Int?, note: String) {}
+    fun celebrationSave(rating: Double?, note: String) {}
     fun celebrationSkip() {}
     /** The user leaves the page from the flow (the next book in the series): it ends, and its achievement goes to the shell. */
     fun celebrationLeave() {}
@@ -99,6 +100,7 @@ class BookTracker(
     init {
         scope.launch { container.appSettings.settings.collect { s -> _state.update { it.copy(settings = s) } } }
         scope.launch { tracking.canRate.collect { can -> _state.update { it.copy(canRate = can) } } }
+        scope.launch { tracking.halfStars.collect { halves -> _state.update { it.copy(halfStars = halves) } } }
         scope.launch { container.auth.user.map { serverZone() }.distinctUntilChanged().collect { z -> _state.update { it.copy(zone = z) } } }
         scope.launch {
             container.timer.state.map { it.active?.bookId == bookId }.distinctUntilChanged().collect { here ->
@@ -112,7 +114,7 @@ class BookTracker(
     /** The book (re)loaded: its rating and note, and the ebook's position. */
     fun onBook(book: BookDetail) {
         val locked = RATING_FIELD in book.lockedFields
-        _state.update { if (writingReview) it.copy(ratingLocked = locked) else it.copy(rating = book.rating, note = book.personalNote, ratingLocked = locked) }
+        _state.update { if (writingReview) it.copy(ratingLocked = locked) else it.copy(rating = book.personalRating, note = book.personalNote, ratingLocked = locked) }
         val file = PageMath.trackingFile(book.files) ?: return
         scope.launch {
             val percent = runCatching { container.api.fileProgress(file.id).percentage }.getOrNull()
@@ -250,7 +252,7 @@ class BookTracker(
 
     // --- rating and review --------------------------------------------------------------------
 
-    override fun setRating(rating: Int?) {
+    override fun setRating(rating: Double?) {
         if (!_state.value.canRate || _state.value.ratingLocked) return
         val before = _state.value.rating
         _state.update { it.copy(rating = rating) }
@@ -286,7 +288,7 @@ class BookTracker(
         _state.update { it.copy(celebration = CelebrationStep.Rate) }
     }
 
-    override fun celebrationSave(rating: Int?, note: String) {
+    override fun celebrationSave(rating: Double?, note: String) {
         val s = _state.value
         if (s.canRate && !s.ratingLocked && rating != s.rating) setRating(rating)
         saveNote(note)

@@ -58,7 +58,6 @@
     <string name="history_dates">%1$s · %2$s</string>
     <string name="history_day_n">Day %1$d</string>
     <string name="history_reread">Reread #%1$d</string>
-    <string name="history_rating">Rated %1$d of 5</string>
 
     <!-- A row's action: the reading's dates, in the Calendar's dates sheet -->
     <string name="history_edit_dates">Edit dates</string>

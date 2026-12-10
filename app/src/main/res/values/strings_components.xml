@@ -7,7 +7,18 @@
     <string name="components_tap_to_retry">Tap to retry</string>
     <string name="components_retry">Retry</string>
     <string name="components_nothing_here">Nothing here yet.</string>
+    <!-- A book's position in its series (core.model.seriesPosition): unclassified, volume, chapter, issue, and an issue in its run (number, then volume). -->
     <string name="components_series_position">#%1$s</string>
+    <string name="components_series_volume">Vol. %1$s</string>
+    <string name="components_series_chapter">Ch. %1$s</string>
+    <string name="components_series_issue">#%1$s</string>
+    <string name="components_series_issue_in_volume">v%2$s #%1$s</string>
+    <!-- Read aloud for a rating: "Rated 3.5 of 5". -->
+    <string name="components_rated">Rated %1$s of 5</string>
+    <plurals name="components_editions">
+        <item quantity="one">%1$d edition</item>
+        <item quantity="other">%1$d editions</item>
+    </plurals>
     <string name="components_percent">%1$d%%</string>
     <string name="components_theme_save_failed">Couldn\'t save the appearance to your account.</string>
 </resources>

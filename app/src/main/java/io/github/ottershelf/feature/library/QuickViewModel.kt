@@ -14,6 +14,9 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import io.github.ottershelf.core.model.SeriesLabels
+import io.github.ottershelf.core.model.personalRating
+import io.github.ottershelf.core.model.seriesPosition
 import io.github.ottershelf.AppContainer
 import io.github.ottershelf.feature.collections.CollectionPrompt
 import io.github.ottershelf.core.format.BookFormats
@@ -50,7 +53,12 @@ data class QuickViewUiState(
     val seriesName: String? get() = page.book?.seriesName ?: card.seriesName
     val seriesIndex: String? get() = page.book?.seriesIndex ?: card.seriesIndex
     val status: ReadStatus get() = ReadStatus.of(page.status) ?: ReadStatus.UNREAD
-    val rating: Int? get() = page.book?.rating ?: card.rating
+
+    /** This user's rating, in halves where the server has them. */
+    val rating: Double? get() = page.book?.personalRating ?: card.personalRating
+
+    /** The position in the series, labelled (`#3`, `Vol. 3`, `Ch. 93`). */
+    fun seriesPosition(labels: SeriesLabels): String? = page.book?.seriesPosition(labels) ?: card.seriesPosition(labels)
     val description: String? get() = page.book?.description
 
     /** 0..100, or null when there is none to show. */

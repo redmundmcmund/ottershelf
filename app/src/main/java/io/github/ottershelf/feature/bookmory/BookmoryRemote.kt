@@ -1,5 +1,6 @@
 package io.github.ottershelf.feature.bookmory
 
+import io.github.ottershelf.core.network.ServerFeatures
 import io.github.ottershelf.core.model.AuthUser
 import io.github.ottershelf.core.model.BookQuery
 import io.github.ottershelf.core.model.Pagination
@@ -176,6 +177,8 @@ class ApiBookmoryRemote(
     private val tracking: TrackingRepository,
     private val user: () -> AuthUser?,
     private val roles: LibraryRoles,
+    /** What the server supports (core.network.ServerFeatures.load). */
+    private val features: suspend () -> Set<String> = { emptySet() },
 ) : BookmoryRemote {
 
     private val json = ApiJson
@@ -228,7 +231,10 @@ class ApiBookmoryRemote(
 
     override suspend fun ratingAccess(): RatingAccess {
         val u = user()
-        if (!TrackingRepository.canRate(u)) return RatingAccess(permitted = false)
+        val supported = features()
+        if (!TrackingRepository.canRate(u, supported)) return RatingAccess(permitted = false)
+        // The personal rating route (3.12) rates any book the account can read.
+        if (ServerFeatures.PERSONAL_BOOK_RATING in supported) return RatingAccess()
         if (roles.knownAnswer(u) == true) return RatingAccess()
         val libraries = try {
             api.libraries()
@@ -243,7 +249,7 @@ class ApiBookmoryRemote(
         )
     }
 
-    override suspend fun setRating(bookId: Long, rating: Int) = tracking.setRating(bookId, rating)
+    override suspend fun setRating(bookId: Long, rating: Int) = tracking.setRating(bookId, rating.toDouble())
 
     override suspend fun createUpload(body: CreateUploadBody): UploadSessionInfo =
         api.send("POST", "uploads", BookmoryBodies.createUpload(body)) { session(it) }

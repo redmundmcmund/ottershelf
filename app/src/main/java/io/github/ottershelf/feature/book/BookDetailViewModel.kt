@@ -171,6 +171,10 @@ sealed interface BookDetailMessage {
 class BookDetailViewModel(private val container: AppContainer, private val bookId: Long) : ViewModel() {
 
     private val api = container.api
+
+    /** Another edition's cover thumbnail (versioned by its cover's change where the server says, 3.10). */
+    fun editionCover(edition: io.github.ottershelf.core.model.LinkedBook): Any? =
+        runCatching { api.thumbnailUrl(edition.bookId, edition.coverUpdatedAt) }.getOrNull()
     private val downloads = container.downloads
     private val account = container.session.accountKey()
 

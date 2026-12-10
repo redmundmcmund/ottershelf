@@ -260,4 +260,6 @@ data class ListQueryBody(
     val pagination: QueryPage,
     val filter: QueryGroup? = null,
     val q: String? = null,
+    /** Linked editions as one card (3.10, `book-editions`); null (left out) for older servers. */
+    val collapseLinked: Boolean? = null,
 )

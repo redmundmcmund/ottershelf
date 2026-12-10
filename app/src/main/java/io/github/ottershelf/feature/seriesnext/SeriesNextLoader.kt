@@ -98,10 +98,13 @@ class SeriesNextLoader(
                 index = card.seriesIndex,
                 status = card.readStatus?.status,
                 readable = serverFile(card) != null,
+                unit = card.seriesUnit,
+                run = card.seriesVolumeIndex,
             )
         }
         val seriesName = book.seriesName?.takeIf { it.isNotBlank() } ?: info?.name?.takeIf { it.isNotBlank() }
-        return when (val pick = SeriesNext.pick(book.id, book.seriesIndex, members)) {
+        val membership = book.seriesMemberships.firstOrNull { it.seriesId == seriesId }
+        return when (val pick = SeriesNext.pick(book.id, book.seriesIndex, members, membership?.unit, membership?.volumeIndex)) {
             is SeriesPick.Next -> {
                 val card = cards.first { it.id == pick.bookId }
                 SeriesNextState.Next(NextBook(card, seriesName, remote.cover(card), serverFile(card)?.let { readFile(card, it) }))

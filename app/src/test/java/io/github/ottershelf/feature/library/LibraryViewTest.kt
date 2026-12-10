@@ -265,7 +265,7 @@ class LibraryViewTest {
         val first = quick()
         assertTrue(first.loading)
         assertEquals("The Sign of the Four", first.title)
-        assertEquals(4, first.rating)
+        assertEquals(4.0, first.rating)
         assertEquals(ReadStatus.READING, first.status)
 
         val book = BookDetail(
@@ -280,7 +280,7 @@ class LibraryViewTest {
         val loaded = quick(book = book)
         assertFalse(loaded.loading)
         assertEquals("The Sign of the Four (Sherlock Holmes 2)", loaded.title)
-        assertEquals(5, loaded.rating)
+        assertEquals(5.0, loaded.rating)
         assertEquals("<p>Morstan</p>", loaded.description)
         assertEquals(listOf("Arthur Conan Doyle"), loaded.authors)
     }

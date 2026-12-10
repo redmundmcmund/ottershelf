@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.foundation.Canvas
+import io.github.ottershelf.ui.components.StarRating
 import io.github.ottershelf.R
 import io.github.ottershelf.core.model.BookDetail
 import io.github.ottershelf.core.tracking.AttemptOutcome
@@ -260,6 +261,7 @@ internal fun RatingReviewCard(tracking: BookTrackingUiState, actions: BookTracki
                 onRate = { n -> actions.setRating(if (n == tracking.rating) null else n) },
                 modifier = Modifier.padding(top = 10.dp, bottom = if (tracking.ratingLocked) 0.dp else 16.dp),
                 enabled = !tracking.busy && !tracking.ratingLocked,
+                halves = tracking.halfStars,
             )
             if (tracking.ratingLocked) RatingLockedNote(Modifier.padding(top = 2.dp, bottom = 16.dp))
         }
@@ -321,48 +323,6 @@ internal fun ReviewField(value: String, onChange: (String) -> Unit, modifier: Mo
 
 internal object TrackingLimits {
     const val NOTE_CHARS = 10_000
-}
-
-/** Five stars; tapping the current rating again clears it (handled by the caller). */
-@Composable
-internal fun StarRating(rating: Int?, onRate: (Int) -> Unit, modifier: Modifier = Modifier, size: Dp = 34.dp, enabled: Boolean = true) {
-    val colors = OttershelfTheme.colors
-    val resources = LocalResources.current
-    Row(modifier, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-        for (n in 1..5) {
-            val filled = rating != null && n <= rating
-            Box(
-                Modifier
-                    .size(size + 6.dp)
-                    .clip(CircleShape)
-                    .clickable(enabled = enabled, role = Role.Button) { onRate(n) }
-                    .semantics { contentDescription = resources.getQuantityString(R.plurals.book_stars, n, n) },
-                contentAlignment = Alignment.Center,
-            ) {
-                Star(filled, if (filled) colors.starHighlight else colors.mutedForeground, Modifier.size(size))
-            }
-        }
-    }
-}
-
-/** A five-pointed star, filled or outlined. */
-@Composable
-private fun Star(filled: Boolean, color: Color, modifier: Modifier) {
-    Canvas(modifier) {
-        val cx = size.width / 2f
-        val cy = size.height / 2f + size.height * 0.03f
-        val outer = size.minDimension / 2f * 0.95f
-        val inner = outer * 0.45f
-        val path = Path()
-        for (i in 0 until 10) {
-            val r = if (i % 2 == 0) outer else inner
-            val a = Math.toRadians(-90.0 + i * 36.0)
-            val point = Offset(cx + (r * cos(a)).toFloat(), cy + (r * sin(a)).toFloat())
-            if (i == 0) path.moveTo(point.x, point.y) else path.lineTo(point.x, point.y)
-        }
-        path.close()
-        if (filled) drawPath(path, color) else drawPath(path, color, style = Stroke(width = 1.6.dp.toPx()))
-    }
 }
 
 /**

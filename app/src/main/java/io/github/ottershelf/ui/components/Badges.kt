@@ -1,6 +1,12 @@
 package io.github.ottershelf.ui.components
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.aspectRatio
@@ -11,6 +17,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -24,7 +31,9 @@ import androidx.compose.ui.unit.sp
 import io.github.ottershelf.R
 import io.github.ottershelf.core.model.BookFile
 import io.github.ottershelf.core.model.ReadStatus
-import io.github.ottershelf.core.model.formatSeriesIndex
+import io.github.ottershelf.core.model.BookCard
+import io.github.ottershelf.core.model.SeriesLabels
+import io.github.ottershelf.core.model.seriesPosition
 import io.github.ottershelf.ui.icons.LucideIcon
 import io.github.ottershelf.ui.theme.OttershelfColors
 import io.github.ottershelf.ui.theme.OttershelfFonts
@@ -127,11 +136,29 @@ fun StatusBadge(status: ReadStatus?, modifier: Modifier = Modifier, size: Dp? = 
     }
 }
 
-/** A book's position in its series over a cover ("#3"): white on a dark pill. [small] for shelves. */
+/** The series position labels from the string resources (core.model.seriesPosition). */
 @Composable
-fun SeriesBadge(index: String, modifier: Modifier = Modifier, small: Boolean = false) {
+fun rememberSeriesLabels(): SeriesLabels {
+    val plain = stringResource(R.string.components_series_position)
+    val volume = stringResource(R.string.components_series_volume)
+    val chapter = stringResource(R.string.components_series_chapter)
+    val issue = stringResource(R.string.components_series_issue)
+    val issueInVolume = stringResource(R.string.components_series_issue_in_volume)
+    return remember(plain, volume, chapter, issue, issueInVolume) { SeriesLabels(plain, volume, chapter, issue, issueInVolume) }
+}
+
+/** [book]'s position in the series it is listed under, labelled: `#3`, `Vol. 3`, `Ch. 93`, `v2 #3`. */
+@Composable
+fun seriesPositionOf(book: BookCard): String? {
+    val labels = rememberSeriesLabels()
+    return book.seriesPosition(labels)
+}
+
+/** A book's position in its series over a cover ("#3", "Vol. 3"): white on a dark pill. [small] for shelves. */
+@Composable
+fun SeriesBadge(label: String, modifier: Modifier = Modifier, small: Boolean = false) {
     Text(
-        text = stringResource(R.string.components_series_position, formatSeriesIndex(index)),
+        text = label,
         modifier = modifier
             .background(OttershelfTheme.colors.overlayPill, CircleShape)
             .padding(horizontal = if (small) 6.dp else 7.dp, vertical = 1.dp),
@@ -144,6 +171,33 @@ fun SeriesBadge(index: String, modifier: Modifier = Modifier, small: Boolean = f
         ),
         maxLines = 1,
     )
+}
+
+/** How many editions a folded card stands for (3.10), as the web shows it: layers and the count on a dark pill. */
+@Composable
+fun EditionsBadge(count: Int, modifier: Modifier = Modifier, small: Boolean = false) {
+    val description = pluralStringResource(R.plurals.components_editions, count, count)
+    Row(
+        modifier
+            .background(OttershelfTheme.colors.overlayPill, CircleShape)
+            .padding(horizontal = if (small) 6.dp else 7.dp, vertical = 1.dp)
+            .clearAndSetSemantics { contentDescription = description },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LucideIcon("Layers", contentDescription = null, tint = Color.White, size = if (small) 9.dp else 10.dp)
+        Spacer(Modifier.width(3.dp))
+        Text(
+            text = count.toString(),
+            style = TextStyle(
+                fontFamily = OttershelfFonts.Sans,
+                fontWeight = FontWeight.Medium,
+                fontSize = if (small) 10.sp else 11.sp,
+                lineHeight = if (small) 14.sp else 15.sp,
+                color = Color.White,
+            ),
+            maxLines = 1,
+        )
+    }
 }
 
 /**

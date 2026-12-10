@@ -198,5 +198,6 @@ internal fun downloadedCard(d: DownloadedBook, detail: BookDetail?, hasThumbnail
         updatedAt = detail?.updatedAt,
         files = detail?.files.orEmpty(),
         rating = detail?.rating,
+        ratingExact = detail?.ratingExact,
     )
 }

@@ -43,8 +43,8 @@ class BookListLoaderTest {
             return BooksPage(items, matching.size, body.pagination.page, body.pagination.size)
         }
 
-        override suspend fun routeBooks(path: String, page: Int, size: Int, sort: String, order: String): BooksPage {
-            routeCalls += "$path page=$page size=$size sort=$sort order=$order"
+        override suspend fun routeBooks(path: String, page: Int, size: Int, sort: String, order: String, collapseLinked: Boolean): BooksPage {
+            routeCalls += "$path page=$page size=$size sort=$sort order=$order" + if (collapseLinked) " folded" else ""
             val items = books.drop(page * size).take(size)
             return BooksPage(items, books.size, page, size)
         }
@@ -158,5 +158,26 @@ class BookListLoaderTest {
         assertEquals(listOf("authors/5/books page=0 size=100 sort=title order=asc"), server.routeCalls)
         val reversed = BookListLoader(server, BookSource.ByAuthor(5, "Conan Doyle"), ListSort(SortField.READ_STATUS, descending = true), query = null)
         assertEquals(listOf(1L, 4L, 2L, 3L, 5L), reversed.load(0, 60).first.map { it.id })
+    }
+
+    @Test
+    fun editionsAreFoldedWhereTheServerDoesIt() = runTest {
+        val server = FakeServer((1L..3L).map { book(it, null) })
+        BookListLoader(server, BookSource.All("All"), ListSort(SortField.TITLE), query = null) { true }.load(0, 50)
+        assertEquals(true, server.queries.single().second.collapseLinked)
+        BookListLoader(server, BookSource.ByAuthor(5, "A"), ListSort(SortField.ADDED, descending = true), query = null) { true }.load(0, 50)
+        assertTrue(server.routeCalls.single().endsWith(" folded"))
+    }
+
+    @Test
+    fun olderServersAreNotAskedToFold() = runTest {
+        val server = FakeServer((1L..3L).map { book(it, null) })
+        BookListLoader(server, BookSource.All("All"), ListSort(SortField.TITLE), query = null) { throw java.io.IOException() }.load(0, 50)
+        BookListLoader(server, BookSource.All("All"), ListSort(SortField.TITLE), query = null).load(0, 50)
+        assertTrue(server.queries.all { it.second.collapseLinked == null })
+        val json = io.github.ottershelf.core.network.ApiJson.encodeToString(ListQueryBody.serializer(), server.queries.first().second)
+        assertTrue(json, "collapseLinked" !in json)
+        BookListLoader(server, BookSource.ByAuthor(5, "A"), ListSort(SortField.ADDED, descending = true), query = null).load(0, 50)
+        assertTrue(server.routeCalls.none { it.endsWith(" folded") })
     }
 }

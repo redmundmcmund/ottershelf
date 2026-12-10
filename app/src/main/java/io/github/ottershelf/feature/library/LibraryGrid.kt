@@ -75,11 +75,13 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import io.github.ottershelf.ui.components.RatingStars
+import io.github.ottershelf.core.model.personalRating
 import io.github.ottershelf.R
 import io.github.ottershelf.core.model.BookCard
 import io.github.ottershelf.core.model.BookFile
 import io.github.ottershelf.core.model.ReadStatus
-import io.github.ottershelf.core.model.formatSeriesIndex
+import io.github.ottershelf.ui.components.seriesPositionOf
 import io.github.ottershelf.ui.components.BookCover
 import io.github.ottershelf.ui.components.CoverProgressBar
 import io.github.ottershelf.ui.components.FormatChip
@@ -438,7 +440,7 @@ fun BookRow(
                     LucideIcon("BookCopy", contentDescription = null, tint = colors.mutedForeground, size = 12.dp)
                     Spacer(Modifier.width(5.dp))
                     Text(
-                        text = book.seriesIndex?.let { stringResource(R.string.library_row_series, series, formatSeriesIndex(it)) } ?: series,
+                        text = seriesPositionOf(book)?.let { stringResource(R.string.library_row_series, series, it) } ?: series,
                         style = MaterialTheme.typography.bodySmall,
                         color = colors.mutedForeground,
                         maxLines = 1,
@@ -464,7 +466,7 @@ fun BookRow(
                     }
                 }
                 Spacer(Modifier.weight(1f))
-                book.rating?.takeIf { it in 1..5 }?.let { RatingStars(it) }
+                book.personalRating?.takeIf { it > 0.0 }?.let { RatingStars(it) }
             }
             if (progress > 0f) {
                 Row(Modifier.padding(top = 7.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -493,27 +495,6 @@ internal fun rowFormats(files: List<BookFile>): List<String> =
         .mapNotNull { it.format?.lowercase()?.takeIf { f -> f.isNotBlank() } }
         .distinct()
         .take(3)
-
-/** The user's rating as five small stars, the given ones in the star colour (as History shows it). */
-@Composable
-internal fun RatingStars(rating: Int, modifier: Modifier = Modifier, size: Int = 12) {
-    val colors = OttershelfTheme.colors
-    val description = stringResource(R.string.library_rated, rating)
-    Row(modifier.clearAndSetSemantics { contentDescription = description }) {
-        Text(
-            buildString { repeat(rating.coerceIn(0, 5)) { append('★') } },
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = size.sp, lineHeight = (size + 3).sp, letterSpacing = 0.5.sp),
-            color = colors.starHighlight,
-            maxLines = 1,
-        )
-        Text(
-            buildString { repeat(5 - rating.coerceIn(0, 5)) { append('☆') } },
-            style = MaterialTheme.typography.labelSmall.copy(fontSize = size.sp, lineHeight = (size + 3).sp, letterSpacing = 0.5.sp),
-            color = colors.mutedForeground,
-            maxLines = 1,
-        )
-    }
-}
 
 // --- the view menu -------------------------------------------------------------------------------
 

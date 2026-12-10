@@ -74,7 +74,11 @@ class ShellViewModel(private val container: AppContainer) : ViewModel() {
         viewModelScope.launch {
             container.online.collect { online ->
                 if (online && drawer.value.failed) load()
-                if (online) container.wantToRead.refreshLater()
+                if (online) {
+                    container.wantToRead.refreshLater()
+                    // What the server supports (ratings in halves, editions): asked once per account.
+                    launch { container.serverFeatures.load() }
+                }
             }
         }
     }

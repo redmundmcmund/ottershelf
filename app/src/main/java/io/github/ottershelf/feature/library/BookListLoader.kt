@@ -16,8 +16,11 @@ interface BookListRemote {
     /** `POST <path>` with a books query: `books/query`, `libraries/:id/books`, `smart-scopes/:id/books/query`, `collections/:id/books/query`. */
     suspend fun query(path: String, body: ListQueryBody): BooksPage
 
-    /** `GET authors/:id/books` or `series/:id/books` with the route's own `sort` and `order` (at most 100 a page). */
-    suspend fun routeBooks(path: String, page: Int, size: Int, sort: String, order: String): BooksPage
+    /**
+     * `GET authors/:id/books` or `series/:id/books` with the route's own `sort` and `order` (at most
+     * 100 a page); [collapseLinked] folds linked editions (3.10: older servers refuse the parameter).
+     */
+    suspend fun routeBooks(path: String, page: Int, size: Int, sort: String, order: String, collapseLinked: Boolean = false): BooksPage
 }
 
 /** The phone's copy of the Want to read list, for that list ([io.github.ottershelf.feature.wanttoread.WantToReadShelf]). */
@@ -35,8 +38,12 @@ class ApiBookListRemote(private val api: Api) : BookListRemote {
         return api.send("POST", path, json) { ApiJson.decodeFromString(BooksPage.serializer(), it) }
     }
 
-    override suspend fun routeBooks(path: String, page: Int, size: Int, sort: String, order: String): BooksPage =
-        api.send("GET", "$path?page=$page&size=$size&sort=$sort&order=$order", null) { ApiJson.decodeFromString(BooksPage.serializer(), it) }
+    override suspend fun routeBooks(path: String, page: Int, size: Int, sort: String, order: String, collapseLinked: Boolean): BooksPage {
+        val fold = if (collapseLinked) "&collapseLinked=true" else ""
+        return api.send("GET", "$path?page=$page&size=$size&sort=$sort&order=$order$fold", null) {
+            ApiJson.decodeFromString(BooksPage.serializer(), it)
+        }
+    }
 }
 
 /**
@@ -52,6 +59,9 @@ class ApiBookListRemote(private val api: Api) : BookListRemote {
  *   filtered; otherwise the whole list (100 a request, at most [WHOLE_LIST_LIMIT]) is fetched on
  *   page 0 in the route's order, filtered, and for read status put in the status order (stable, so
  *   titles or series order stay in order within a status).
+ *
+ * Where the server folds linked editions into one card ([collapseLinked], asked once on page 0 so
+ * every page agrees), every request asks it to, as the web app's lists do.
  */
 class BookListLoader(
     private val remote: BookListRemote,
@@ -59,7 +69,12 @@ class BookListLoader(
     private val sort: ListSort,
     private val query: String?,
     private val offline: WantToReadOffline? = null,
+    /** Whether the server folds linked editions (`book-editions`); false on any failure. */
+    private val collapseLinked: suspend () -> Boolean = { false },
 ) {
+    /** Decided on page 0 for the whole listing. */
+    private var fold = false
+
     /** Page 0 came from the phone's copy ([offline]): it holds the whole list. */
     private var fromCopy: List<BookCard>? = null
 
@@ -76,7 +91,12 @@ class BookListLoader(
     /** How many an author's or series' list loaded whole came to. */
     private var wholeTotal: Int? = null
 
-    suspend fun load(page: Int, size: Int): Pair<List<BookCard>, Int> = when (kind) {
+    suspend fun load(page: Int, size: Int): Pair<List<BookCard>, Int> {
+        if (page == 0) fold = runCatching { collapseLinked() }.getOrDefault(false)
+        return loadKind(page, size)
+    }
+
+    private suspend fun loadKind(page: Int, size: Int): Pair<List<BookCard>, Int> = when (kind) {
         ListKind.QUERY -> loadQuery(page, size)
         ListKind.WANT_TO_READ -> loadWantToRead(page, size)
         else -> loadRoute(page, size)
@@ -159,6 +179,7 @@ class BookListLoader(
         pagination = QueryPage(page, size),
         filter = segment.filter,
         q = query?.trim()?.takeIf { it.isNotEmpty() },
+        collapseLinked = fold.takeIf { it },
     )
 
     // --- an author's or a series' books ----------------------------------------------------------
@@ -168,7 +189,7 @@ class BookListLoader(
         val direct = routeSort(kind, sort.field)
         val order = if (sort.descending) "desc" else "asc"
         if (direct != null && !sort.filtered) {
-            return remote.routeBooks(path, page, size, direct, order).let { it.items to it.total }
+            return remote.routeBooks(path, page, size, direct, order, fold).let { it.items to it.total }
         }
         // Loaded whole on the first page; nothing comes after it.
         if (page > 0) return emptyList<BookCard>() to (wholeTotal ?: 0)
@@ -176,7 +197,7 @@ class BookListLoader(
         val all = ArrayList<BookCard>()
         var next = 0
         while (all.size < WHOLE_LIST_LIMIT) {
-            val result = remote.routeBooks(path, next, ROUTE_PAGE, baseSort, baseOrder)
+            val result = remote.routeBooks(path, next, ROUTE_PAGE, baseSort, baseOrder, fold)
             all += result.items
             if (result.items.isEmpty() || all.size >= result.total) break
             next++

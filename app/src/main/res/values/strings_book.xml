@@ -6,7 +6,8 @@
     <!-- Toolbar subtitle when the server can't be reached and the downloaded copy's page shows. -->
     <string name="book_offline_copy">Offline copy</string>
     <string name="book_load_failed">Couldn\'t load this book.</string>
-    <string name="book_series_with_index">%1$s  #%2$s</string>
+    <string name="book_other_editions">Other editions</string>
+    <string name="book_series_with_index">%1$s  %2$s</string>
     <string name="book_pages">%1$d pages</string>
     <string name="book_read">Read</string>
     <!-- Read for a file that isn't an EPUB: %1$s is its format, "PDF", "CBZ", "MOBI". -->

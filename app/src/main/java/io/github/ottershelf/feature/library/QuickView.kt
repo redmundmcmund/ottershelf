@@ -54,10 +54,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.ottershelf.ui.components.RatingStars
 import io.github.ottershelf.R
 import io.github.ottershelf.feature.collections.CollectionPrompt
 import io.github.ottershelf.core.model.ReadStatus
-import io.github.ottershelf.core.model.formatSeriesIndex
+import io.github.ottershelf.ui.components.rememberSeriesLabels
 import io.github.ottershelf.feature.book.DownloadAction
 import io.github.ottershelf.feature.book.DownloadButton
 import io.github.ottershelf.ui.components.AccentButton
@@ -294,7 +295,7 @@ private fun Header(state: QuickViewUiState) {
             }
             state.seriesName?.takeIf { it.isNotBlank() }?.let { name ->
                 Text(
-                    text = state.seriesIndex?.let { stringResource(R.string.library_row_series, name, formatSeriesIndex(it)) } ?: name,
+                    text = state.seriesPosition(rememberSeriesLabels())?.let { stringResource(R.string.library_row_series, name, it) } ?: name,
                     modifier = Modifier
                         .padding(top = 8.dp)
                         .background(colors.muted, CircleShape)
@@ -305,8 +306,8 @@ private fun Header(state: QuickViewUiState) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            state.rating?.takeIf { it in 1..5 }?.let {
-                RatingStars(it, Modifier.padding(top = 10.dp), size = 16)
+            state.rating?.takeIf { it > 0.0 }?.let {
+                RatingStars(it, Modifier.padding(top = 10.dp), size = 16.dp)
             }
             if (progress > 0f) {
                 Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -476,7 +476,7 @@ class StoreScreenshotTest {
             ),
             settings = AppSettings(pageTotals = mapOf(PRIDE to 432)),
             canRate = true,
-            rating = 5,
+            rating = 5.0,
         )
 
         /** A believable reading pattern: evenings, more at weekends, a few days off. */

@@ -2,6 +2,7 @@ package io.github.ottershelf.ui.components
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -89,9 +90,7 @@ fun BookGridItem(
             contentDescription = null,
             requestWidth = coverWidth,
         ) {
-            book.seriesIndex?.let {
-                SeriesBadge(it, Modifier.align(Alignment.TopEnd).padding(6.dp))
-            }
+            CornerBadges(book, Modifier.align(Alignment.TopEnd).padding(6.dp), small = false)
             if (showFormat) {
                 primaryOpenableFormat(book.files)?.let {
                     FormatBadge(it, Modifier.align(Alignment.BottomStart).padding(start = 6.dp, bottom = 8.dp))
@@ -174,7 +173,7 @@ fun ShelfCover(
             ),
     ) {
         StatusBadge(status, Modifier.align(Alignment.TopStart).padding(6.dp), size = 24.dp)
-        book.seriesIndex?.let { SeriesBadge(it, Modifier.align(Alignment.TopEnd).padding(6.dp), small = true) }
+        CornerBadges(book, Modifier.align(Alignment.TopEnd).padding(6.dp), small = true)
         primaryOpenableFormat(book.files)?.let {
             FormatBadge(it, Modifier.align(Alignment.BottomEnd).padding(end = 6.dp, bottom = 8.dp))
         }
@@ -183,5 +182,17 @@ fun ShelfCover(
             read = status == ReadStatus.READ,
             modifier = Modifier.align(Alignment.BottomCenter),
         )
+    }
+}
+
+/** The cover's top corner: the series position, and under it how many editions the card stands for. */
+@Composable
+private fun CornerBadges(book: BookCard, modifier: Modifier, small: Boolean) {
+    val position = seriesPositionOf(book)
+    val editions = book.linked?.editions ?: 0
+    if (position == null && editions == 0) return
+    Column(modifier, horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+        position?.let { SeriesBadge(it, small = small) }
+        if (editions > 0) EditionsBadge(editions, small = small)
     }
 }

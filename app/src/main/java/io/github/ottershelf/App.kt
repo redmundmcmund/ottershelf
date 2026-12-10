@@ -58,6 +58,7 @@ import io.github.ottershelf.core.tracking.TrackingRepository
 import io.github.ottershelf.core.tracking.TrackingScheduler
 import io.github.ottershelf.feature.comics.ComicImages
 import io.github.ottershelf.feature.dictionary.Dictionaries
+import io.github.ottershelf.core.network.ServerFeatures
 import io.github.ottershelf.feature.library.ApiBookListRemote
 import io.github.ottershelf.feature.pdf.PdfFiles
 import io.github.ottershelf.feature.reader.annotations.ReaderNotesScheduler
@@ -149,7 +150,12 @@ class AppContainer(private val app: Application, private val tokenCipher: TokenC
     val api: Api by lazy { Api(session, deviceLabel()) { onRefreshRejected() } }
 
     /** Whether the account may edit a book's details (BookOrbit 3.5's library roles). */
-    val libraryRoles: LibraryRoles by lazy { LibraryRoles(session::accountKey, { api.appInfo().version }, { api.libraries() }) }
+    /** What the signed-in account's server supports (`app-info`), asked once per account. */
+    val serverFeatures: ServerFeatures by lazy { ServerFeatures(session::accountKey) { api.appInfo() } }
+
+    val libraryRoles: LibraryRoles by lazy {
+        LibraryRoles(session::accountKey, { serverFeatures.info()?.version ?: api.appInfo().version }, { api.libraries() })
+    }
 
     val connectivity: Connectivity by lazy { Connectivity(app) }
 
@@ -165,6 +171,7 @@ class AppContainer(private val app: Application, private val tokenCipher: TokenC
             account = session::accountKey,
             fetch = { ApiBookListRemote(api).query("books/query", it) },
             scope = appScope,
+            collapseLinked = { ServerFeatures.BOOK_EDITIONS in serverFeatures.load() },
         ).also { shelf -> appScope.launch { shelf.follow(readingChanges.statusOverrides) } }
     }
 
@@ -297,6 +304,7 @@ class AppContainer(private val app: Application, private val tokenCipher: TokenC
             readingChanges = readingChanges,
             scope = appScope,
             onQueued = trackingScheduler::enqueueFlush,
+            features = serverFeatures.features,
         )
     }
 
@@ -435,6 +443,7 @@ class AppContainer(private val app: Application, private val tokenCipher: TokenC
      * sees only what it fetches itself.
      */
     private fun stopAccountWork() {
+        serverFeatures.reset()
         downloads.cancelAll()
         sync.onSignedOut()
         trackingScheduler.cancel()
