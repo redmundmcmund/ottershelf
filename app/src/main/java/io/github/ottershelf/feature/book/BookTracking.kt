@@ -159,10 +159,6 @@ sealed interface TimelineItem {
         val session: BookSession,
         override val date: LocalDate,
         val start: LocalDateTime,
-        /** Pages gained (from progressDelta and the page total); null when unknown. */
-        val pages: Int?,
-        /** The page it ended on; null when unknown. */
-        val endPage: Int?,
     ) : TimelineItem {
         override val key get() = "s${session.id}"
     }
@@ -184,7 +180,7 @@ sealed interface TimelineItem {
  * (and times) are in [zone], the server's by default, so a session sits on the same day as in the
  * Calendar and the Day screen.
  */
-fun timelineOf(tracking: BookTrackingUiState, total: Int?, zone: ZoneId = tracking.zone): List<TimelineItem> {
+fun timelineOf(tracking: BookTrackingUiState, zone: ZoneId = tracking.zone): List<TimelineItem> {
     val sessions = tracking.sessions.mapNotNull { s ->
         val ms = IsoTime.parse(s.startedAt) ?: return@mapNotNull null
         val start = LocalDateTime.ofInstant(Instant.ofEpochMilli(ms), zone)
@@ -192,8 +188,6 @@ fun timelineOf(tracking: BookTrackingUiState, total: Int?, zone: ZoneId = tracki
             session = s,
             date = start.toLocalDate(),
             start = start,
-            pages = PageMath.pagesOf(s.progressDelta, total),
-            endPage = if (total != null && total > 0) s.endProgress?.let { PageMath.percentToPage(it, total) } else null,
         )
     }
     val oldest = sessions.minOfOrNull { it.start }

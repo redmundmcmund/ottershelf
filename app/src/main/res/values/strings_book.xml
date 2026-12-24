@@ -48,7 +48,6 @@
     <string name="book_page_unknown">p. –</string>
     <string name="book_set_total">set total</string>
     <string name="book_edit_page">Set the current page</string>
-    <string name="book_percent">%1$d%%</string>
     <string name="book_page_by_hand">Page set by hand, until your next session</string>
     <string name="book_pace_pages">%1$d pages/h</string>
     <string name="book_time_left">%1$s left</string>
@@ -118,12 +117,7 @@
     <string name="book_log_finished">Finished</string>
     <string name="book_log_skimmed">Skimmed</string>
     <string name="book_log_abandoned">Gave up</string>
-    <string name="book_log_to_page">to p. %1$d</string>
-    <!-- %1$s is signed: "+12". -->
-    <plurals name="book_log_pages">
-        <item quantity="one">%1$s page</item>
-        <item quantity="other">%1$s pages</item>
-    </plurals>
+    <string name="book_log_to_percent">to %1$s%%</string>
     <string name="book_log_percent">%1$s%%</string>
     <string name="book_source_manual">By hand</string>
     <string name="book_source_android">Phone</string>

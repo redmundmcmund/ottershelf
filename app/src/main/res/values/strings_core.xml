@@ -28,7 +28,7 @@
     <string name="core_timer_stop">Stop</string>
     <!-- %1$s: the reading time, e.g. 25:10; %2$s: the book's title -->
     <string name="core_timer_finished_title">%1$s of %2$s</string>
-    <string name="core_timer_finished_text">Tap to save your session and the page you reached.</string>
+    <string name="core_timer_finished_text">Tap to save your session and how far you got.</string>
     <string name="core_timer_times_up_title">Time\'s up</string>
     <!-- %1$s: the book's title -->
     <string name="core_timer_times_up_text">You reached your reading goal for %1$s.</string>

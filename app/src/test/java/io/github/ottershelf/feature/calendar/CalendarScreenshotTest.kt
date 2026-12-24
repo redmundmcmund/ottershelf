@@ -93,7 +93,7 @@ class CalendarScreenshotTest {
                 zone = zone,
                 goalMinutes = 30,
                 sessions = listOf(
-                    DaySessionRow(1, 4, "Dracula", fakeCover(4), at(7, 40), at(7, 58), 1080, 4.2, pages = 26),
+                    DaySessionRow(1, 4, "Dracula", fakeCover(4), at(7, 40), at(7, 58), 1080, 4.2),
                     DaySessionRow(2, 3, "A Paper Book", null, at(13, 5), at(13, 20), 900, 3.5),
                     DaySessionRow(3, 4, "Dracula", fakeCover(4), at(22, 30), at(22, 32), 120, null),
                 ),

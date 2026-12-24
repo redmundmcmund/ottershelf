@@ -13,6 +13,7 @@ import io.github.ottershelf.feature.book.BookTrackingActions
 import io.github.ottershelf.feature.book.BookTrackingUiState
 import io.github.ottershelf.feature.book.CelebrationStep
 import io.github.ottershelf.feature.book.FinishCelebrationContent
+import io.github.ottershelf.feature.wanttoread.BookLength
 import io.github.ottershelf.testing.WithFakeCovers
 import io.github.ottershelf.testing.captureLightAndDark
 import io.github.ottershelf.testing.fakeCover
@@ -89,6 +90,14 @@ class NextReadScreenshotTest {
     fun wheel() = captureLightAndDark("nextread/wheel") {
         WithFakeCovers {
             CoverWheelContent(books, onClose = {}, onRead = {}, onDetails = {})
+        }
+    }
+
+    @Test
+    fun wheelLengths() = captureLightAndDark("nextread/wheel_lengths") {
+        WithFakeCovers {
+            val sized = books.mapIndexed { i, b -> b.copy(length = listOf(BookLength.SHORT, BookLength.STANDARD, BookLength.STANDARD, BookLength.LONG, null)[i % 5]) }
+            CoverWheelContent(sized, onClose = {}, onRead = {}, onDetails = {}, byLength = true)
         }
     }
 

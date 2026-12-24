@@ -4,20 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 import io.github.ottershelf.AppContainer
 import io.github.ottershelf.core.tracking.ActivityDayDetail
-import io.github.ottershelf.core.tracking.PageMath
 import io.github.ottershelf.core.util.IsoTime
 import io.github.ottershelf.feature.book.BookPreview
 import io.github.ottershelf.feature.book.TitleHint
@@ -44,8 +38,6 @@ data class DaySessionRow(
     val seconds: Long,
     /** Percentage points gained; null when unknown. */
     val percent: Double?,
-    /** Pages read, from [percent] and the page total of the user's edition; null without either. */
-    val pages: Int? = null,
     val listening: Boolean = false,
 )
 
@@ -70,15 +62,13 @@ data class DayUiState(
 
 /**
  * Day(date): `activity-days/:day` (every session that day, split at the server's midnight), with
- * pages read worked out from each book's page total (the user's edition's total, else the server's page count,
- * fetched once per book); and the readings that started or ended that day, from History's device
+ * the progress each gained; and the readings that started or ended that day, from History's device
  * copy ([ReadingLog]: the Calendar keeps it loaded), with the ones saved here on top.
  */
 class DayViewModel(private val container: AppContainer, private val date: LocalDate, cacheDir: File? = null) : ViewModel() {
 
     private val tracking = container.tracking
     private val api = container.api
-    private val pageTotals = mutableMapOf<Long, Int?>()
     private val log = cacheDir?.let {
         ReadingLog(
             HistoryLoader(ApiHistoryRemote(container.api, container.tracking)),
@@ -142,12 +132,10 @@ class DayViewModel(private val container: AppContainer, private val date: LocalD
                     it.copy(
                         loading = false,
                         totalSeconds = detail.totals?.totalSeconds ?: rows.sumOf { r -> r.seconds },
-                        sessions = rows.withPages(),
+                        sessions = rows,
                         zone = detail.timezone?.let { z -> runCatching { ZoneId.of(z) }.getOrNull() } ?: serverZone(container.auth.user.value),
                     )
                 }
-                val totals = totalsFor(rows.map { it.bookId }.distinct())
-                if (totals) _state.update { it.copy(sessions = it.sessions.withPages()) }
             } catch (e: CancellationException) {
                 throw e
             } catch (_: Exception) {
@@ -168,32 +156,5 @@ class DayViewModel(private val container: AppContainer, private val date: LocalD
             percent = s.progressDelta,
             listening = s.mediaBucket == "listening",
         )
-    }
-
-    private fun List<DaySessionRow>.withPages(): List<DaySessionRow> {
-        val settings = container.appSettings.settings.value
-        return map { r -> r.copy(pages = PageMath.pagesOf(r.percent, settings.pageTotal(r.bookId, pageTotals[r.bookId]))) }
-    }
-
-    /** Fetches the server's page count of the books not asked about yet; true if any arrived. */
-    private suspend fun totalsFor(bookIds: List<Long>): Boolean = coroutineScope {
-        val settings = container.appSettings.settings.value
-        val missing = bookIds.filter { it !in pageTotals && settings.pageTotals[it] == null }
-        if (missing.isEmpty()) return@coroutineScope false
-        val limit = Semaphore(4)
-        missing.map { id ->
-            async {
-                limit.withPermit {
-                    id to try {
-                        api.book(id).pageCount
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (_: Exception) {
-                        null
-                    }
-                }
-            }
-        }.awaitAll().forEach { (id, count) -> pageTotals[id] = count }
-        true
     }
 }

@@ -121,12 +121,6 @@ object PageMath {
         return (left / pace.percentPerHour * 3600.0).roundToLong()
     }
 
-    /** Pages read in a session from its progress delta (percentage points); null without a total. */
-    fun pagesOf(progressDelta: Double?, total: Int?): Int? {
-        if (progressDelta == null || total == null || total <= 0) return null
-        return (progressDelta / 100.0 * total).roundToInt()
-    }
-
     /** When [session] ended, in epoch milliseconds (for [currentPage]). */
     fun endMs(session: BookSession): Long? = IsoTime.parse(session.endedAt)
 

@@ -44,11 +44,8 @@ class BookTrackingTest {
             sessionsTotal = 2,
             attempts = listOf(finishedToday, past),
         )
-        val keys = timelineOf(state, total = 200, zone = utc).map { it.key }
+        val keys = timelineOf(state, zone = utc).map { it.key }
         assertEquals(listOf("a2e", "s12", "s11", "a2s", "a1e", "a1s"), keys)
-        val last = timelineOf(state, total = 200, zone = utc)[1] as TimelineItem.Session
-        assertEquals(10, last.pages) // 5 percentage points of 200 pages
-        assertEquals(200, last.endPage)
     }
 
     @Test
@@ -58,8 +55,7 @@ class BookTrackingTest {
             sessionsTotal = 5,
             attempts = listOf(current, past),
         )
-        assertEquals(listOf("s12", "s11"), timelineOf(state, total = null, zone = utc).map { it.key })
-        assertNull((timelineOf(state, total = null, zone = utc)[0] as TimelineItem.Session).pages)
+        assertEquals(listOf("s12", "s11"), timelineOf(state, zone = utc).map { it.key })
     }
 
     @Test

@@ -88,7 +88,6 @@ class PageMathTest {
         assertEquals(6 * 3600L, PageMath.timeLeftSeconds(40.0, pace))
         assertNull(PageMath.pace(BookSessionStats(), 300))
         assertNull(PageMath.timeLeftSeconds(40.0, null))
-        assertEquals(15, PageMath.pagesOf(5.0, 300))
     }
 
     @Test
@@ -97,5 +96,17 @@ class PageMathTest {
         assertEquals(2L, PageMath.trackingFile(files)!!.id)
         assertEquals(1L, PageMath.trackingFile(files.take(1))!!.id)
         assertNull(PageMath.trackingFile(emptyList()))
+    }
+
+    @Test
+    fun progressIsWrittenWithOneDecimal() {
+        val before = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(java.util.Locale.UK)
+        try {
+            assertEquals(listOf("3.4", "7.0", "100.0"), listOf(3.44, 7.0, 100.0).map(PercentText::of))
+            assertEquals(listOf("+7.6", "-2.0", "0.0", "0.0"), listOf(7.6, -2.0, 0.04, -0.04).map(PercentText::signed))
+        } finally {
+            java.util.Locale.setDefault(before)
+        }
     }
 }

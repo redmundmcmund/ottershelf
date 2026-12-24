@@ -236,8 +236,13 @@ data class QueryRule(
     val field: String,
     val operator: String,
     val value: JsonElement? = null,
+    val valueTo: JsonElement? = null,
 ) {
     companion object {
+        /** Both ends included. */
+        fun between(field: String, range: IntRange) =
+            QueryRule(field = field, operator = "between", value = JsonPrimitive(range.first), valueTo = JsonPrimitive(range.last))
+
         fun includesAny(field: String, values: List<String>) = QueryRule(field = field, operator = "includesAny", value = JsonArray(values.map(::JsonPrimitive)))
 
         fun excludesAll(field: String, values: List<String>) = QueryRule(field = field, operator = "excludesAll", value = JsonArray(values.map(::JsonPrimitive)))

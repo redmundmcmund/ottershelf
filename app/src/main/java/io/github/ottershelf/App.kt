@@ -172,6 +172,7 @@ class AppContainer(private val app: Application, private val tokenCipher: TokenC
             fetch = { ApiBookListRemote(api).query("books/query", it) },
             scope = appScope,
             collapseLinked = { ServerFeatures.BOOK_EDITIONS in serverFeatures.load() },
+            withLengths = { appSettings.settings.value.wheelLengths },
         ).also { shelf -> appScope.launch { shelf.follow(readingChanges.statusOverrides) } }
     }
 

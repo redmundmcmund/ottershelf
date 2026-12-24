@@ -13,11 +13,15 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import io.github.ottershelf.AppContainer
-import io.github.ottershelf.core.model.BookCard
 import io.github.ottershelf.feature.book.BookPreview
+import io.github.ottershelf.feature.wanttoread.BookLength
+import io.github.ottershelf.feature.wanttoread.WantToReadCopy
 import io.github.ottershelf.ui.components.coverModel
 import io.github.ottershelf.ui.nav.ReaderRouter
 import io.github.ottershelf.ui.nav.Route
@@ -28,8 +32,8 @@ sealed interface NextReadState {
     /** Nothing: still looking, the list is empty, or it couldn't be fetched and none is kept. */
     data object Hidden : NextReadState
 
-    /** The user's Want to read books, newest added first. */
-    data class Books(val books: List<WantToReadBook>) : NextReadState
+    /** The user's Want to read books, newest added first; [byLength]: the wheel offers the lengths. */
+    data class Books(val books: List<WantToReadBook>, val byLength: Boolean = false) : NextReadState
 }
 
 /**
@@ -58,23 +62,38 @@ class NextReadViewModel(
     private var job: Job? = null
     private var loaded = false
 
+    init {
+        // Switched on in Settings after the list was loaded without the lengths (or off again).
+        viewModelScope.launch {
+            container.appSettings.settings.map { it.wheelLengths }.distinctUntilChanged().drop(1).collect { on ->
+                if (!loaded) return@collect
+                if (on) container.wantToRead.refresh()
+                show(container.wantToRead.read())
+            }
+        }
+    }
+
     /** Shows the kept list, then refreshes it once the phone is online (again only after a failure). */
     fun load() {
         if (loaded || job?.isActive == true) return
         account?.let { offered?.add(it, bookId) }
         val shelf = container.wantToRead
         job = viewModelScope.launch {
-            if (_state.value is NextReadState.Hidden) show(shelf.read()?.books.orEmpty())
+            if (_state.value is NextReadState.Hidden) show(shelf.read())
             container.online.first { it }
             if (!shelf.refresh()) return@launch
             loaded = true
-            show(shelf.read()?.books.orEmpty())
+            show(shelf.read())
         }
     }
 
-    private suspend fun show(cards: List<BookCard>) {
-        val books = loader.books(cards, excludeId = bookId)
-        _state.value = if (books.isEmpty()) NextReadState.Hidden else NextReadState.Books(books)
+    private suspend fun show(copy: WantToReadCopy?) {
+        val settings = container.appSettings.settings.value
+        // The user's own page total for a book wins over the server's count, as everywhere.
+        val books = loader.books(copy?.books.orEmpty(), excludeId = bookId) { id ->
+            BookLength.of(settings.pageTotals[id]) ?: copy?.lengths?.get(id)
+        }
+        _state.value = if (books.isEmpty()) NextReadState.Hidden else NextReadState.Books(books, byLength = settings.wheelLengths)
     }
 
     /** [book]'s reader, or null when no reader here opens any of its files. */

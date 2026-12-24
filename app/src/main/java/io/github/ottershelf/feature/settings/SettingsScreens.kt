@@ -61,6 +61,7 @@ fun SettingsScreen(navigator: AppNavigator) {
         onOpenBookmoryImport = { navigator.navigate(Route.BookmoryImport) },
         onOpenDictionaries = { navigator.navigate(Route.Dictionaries) },
         onNextInSeries = viewModel::setNextInSeries,
+        onWheelLengths = viewModel::setWheelLengths,
         onKeepOnOpen = viewModel::setKeepOnOpen,
         onFullEditing = viewModel::setFullEditing,
         onSignOut = viewModel::signOut,
@@ -83,6 +84,7 @@ fun SettingsContent(
     onOpenBookmoryImport: () -> Unit = {},
     onOpenDictionaries: () -> Unit = {},
     onNextInSeries: (Boolean) -> Unit = {},
+    onWheelLengths: (Boolean) -> Unit = {},
     onKeepOnOpen: (Boolean) -> Unit = {},
     onFullEditing: (Boolean) -> Unit = {},
     onSignOut: () -> Unit = {},
@@ -144,6 +146,14 @@ fun SettingsContent(
                             summary = null,
                             checked = state.nextInSeries,
                             onChange = onNextInSeries,
+                        )
+                        SettingsDivider()
+                        SettingsSwitchRow(
+                            icon = "Dices",
+                            title = stringResource(R.string.settings_wheel_lengths),
+                            summary = null,
+                            checked = state.wheelLengths,
+                            onChange = onWheelLengths,
                         )
                         SettingsDivider()
                         SettingsNavRow(

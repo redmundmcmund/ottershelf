@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ottershelf.R
+import io.github.ottershelf.core.tracking.PercentText
 import io.github.ottershelf.core.tracking.ActiveTimer
 import io.github.ottershelf.core.tracking.TimerNotifications
 import io.github.ottershelf.ui.components.BookCover
@@ -157,18 +158,9 @@ internal fun ChoicePill(text: String, selected: Boolean, onClick: () -> Unit) {
     }
 }
 
-/** "p. 130 / 464", "p. 130", "43%", or null when nothing is known. */
-@Composable
-internal fun pageLabel(page: Int?, total: Int?, percent: Double?): String? = when {
-    page != null && total != null -> stringResource(R.string.timer_page_of, page, total)
-    page != null -> stringResource(R.string.timer_page, page)
-    percent != null -> stringResource(R.string.timer_percent, percent.roundToInt())
-    else -> null
-}
-
 /**
  * The strip under the timer (Bookmory's): cover, title, author and where the book stands.
- * [book] null while it loads (or offline): [fallbackTitle] (the timer's) and no page.
+ * [book] null while it loads (or offline): [fallbackTitle] (the timer's) and no progress.
  */
 @Composable
 internal fun BookStrip(book: TimerBook?, fallbackTitle: String?, modifier: Modifier = Modifier) {
@@ -195,13 +187,13 @@ internal fun BookStrip(book: TimerBook?, fallbackTitle: String?, modifier: Modif
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
-                val page = book?.let { pageLabel(it.page, it.pageTotal, it.percent) }
-                if (page != null) {
+                val progress = book?.percent?.let { stringResource(R.string.timer_progress, PercentText.of(it)) }
+                if (progress != null) {
                     Spacer(Modifier.height(4.dp))
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         LucideIcon("BookOpen", contentDescription = null, tint = colors.primary, size = 14.dp)
                         Text(
-                            page,
+                            progress,
                             style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                             color = colors.foreground,
                         )

@@ -55,7 +55,7 @@ import io.github.ottershelf.ui.components.StarRating
 import io.github.ottershelf.R
 import io.github.ottershelf.core.model.BookDetail
 import io.github.ottershelf.core.tracking.AttemptOutcome
-import io.github.ottershelf.core.tracking.PageMath
+import io.github.ottershelf.core.tracking.PercentText
 import io.github.ottershelf.ui.components.AccentButton
 import io.github.ottershelf.ui.components.CardTitle
 import io.github.ottershelf.ui.components.DashCard
@@ -158,7 +158,7 @@ internal fun TrackingProgressCard(
             PillProgressBar(((p.percent ?: 0.0) / 100.0).toFloat(), Modifier.weight(1f))
             Spacer(Modifier.width(10.dp))
             Text(
-                text = stringResource(R.string.book_percent, (p.percent ?: 0.0).roundToInt()),
+                text = stringResource(R.string.book_log_percent, PercentText.of(p.percent ?: 0.0)),
                 style = MaterialTheme.typography.labelLarge,
                 color = colors.mutedForeground,
             )
@@ -339,8 +339,7 @@ internal fun ReadingLogCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = OttershelfTheme.colors
-    val total = PageMath.pageTotal(book, tracking.settings)
-    val items = remember(tracking.sessions, tracking.attempts, tracking.sessionsTotal, tracking.endReached, tracking.zone, total) { timelineOf(tracking, total) }
+    val items = remember(tracking.sessions, tracking.attempts, tracking.sessionsTotal, tracking.endReached, tracking.zone) { timelineOf(tracking) }
     DashCard(modifier.fillMaxWidth(), contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 16.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             CardTitle(stringResource(R.string.book_log_title), icon = "ScrollText", modifier = Modifier.weight(1f))
@@ -471,7 +470,7 @@ private fun TimelineRow(item: TimelineItem, onSession: (io.github.ottershelf.cor
                         color = colors.foreground,
                     )
                     val details = listOfNotNull(
-                        item.endPage?.let { stringResource(R.string.book_log_to_page, it) },
+                        s.endProgress?.let { stringResource(R.string.book_log_to_percent, PercentText.of(it)) },
                         sourceLabel(s.source),
                     ).joinToString("  ·  ")
                     if (details.isNotEmpty()) {
@@ -483,12 +482,8 @@ private fun TimelineRow(item: TimelineItem, onSession: (io.github.ottershelf.cor
             }
         }
         if (session != null) {
-            val gain = when {
-                session.pages != null && session.pages != 0 -> pluralStringResource(R.plurals.book_log_pages, kotlin.math.abs(session.pages), signed(session.pages))
-                session.session.progressDelta != null && session.session.progressDelta != 0.0 ->
-                    stringResource(R.string.book_log_percent, String.format(Locale.getDefault(), "%+.1f", session.session.progressDelta))
-                else -> null
-            }
+            val gain = session.session.progressDelta?.takeIf { PercentText.tenths(it) != 0.0 }
+                ?.let { stringResource(R.string.book_log_percent, PercentText.signed(it)) }
             if (gain != null) {
                 Text(
                     text = gain,
@@ -500,8 +495,6 @@ private fun TimelineRow(item: TimelineItem, onSession: (io.github.ottershelf.cor
         }
     }
 }
-
-private fun signed(n: Int) = if (n > 0) "+$n" else n.toString()
 
 @Composable
 private fun Marker(icon: String, tint: Color) {

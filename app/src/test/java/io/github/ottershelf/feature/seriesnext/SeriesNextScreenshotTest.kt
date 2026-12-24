@@ -141,8 +141,8 @@ class SeriesNextScreenshotTest {
                     loaded = true,
                     summary = SessionSummary(
                         bookId = 3, sessionId = "s1", title = finished.title, authors = "L. Frank Baum", activeSeconds = 47 * 60,
-                        outcome = SaveOutcome.Sent, total = 592, startPage = 548, endPage = 592, startPercent = 92.6, endPercent = 100.0,
-                        bookPagesPerHour = 56.0,
+                        outcome = SaveOutcome.Sent, startPercent = 92.6, endPercent = 100.0,
+                        bookPercentPerHour = 8.0,
                     ),
                 ),
                 next = { NextInSeriesCard(next, onRead = {}, onDetails = {}) },

@@ -34,7 +34,7 @@ data class AppSettings(
      * until a session ends after [PageOverride.at]; see PageMath.currentPage.
      */
     val pageOverrides: Map<Long, PageOverride> = emptyMap(),
-    /** Per book id, how progress is entered and shown when not in pages. */
+    /** Per book id, how the user enters the progress reached when not as a percentage. */
     val progressUnits: Map<Long, ProgressUnit> = emptyMap(),
     /** Daily reading goal in minutes (the server has none); null for no goal. */
     val dailyGoalMinutes: Int? = null,
@@ -58,6 +58,11 @@ data class AppSettings(
      * Switched in Settings > Reading.
      */
     val nextInSeries: Boolean = true,
+    /**
+     * The cover wheel (feature.nextread) lets the user pick how long a book it spins for
+     * (feature.wanttoread.BookLength). Switched in Settings > Reading.
+     */
+    val wheelLengths: Boolean = false,
     /**
      * Import from Bookmory (feature.bookmory): the library the placeholder books for rows with no
      * book were last uploaded to, offered first next time.

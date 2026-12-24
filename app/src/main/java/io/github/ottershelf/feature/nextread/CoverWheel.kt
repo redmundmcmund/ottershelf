@@ -21,6 +21,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -33,11 +34,13 @@ import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -76,6 +79,7 @@ import coil3.compose.AsyncImage
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import io.github.ottershelf.R
+import io.github.ottershelf.feature.wanttoread.BookLength
 import io.github.ottershelf.ui.components.AccentButton
 import io.github.ottershelf.ui.components.BookCoverPlaceholder
 import io.github.ottershelf.ui.components.SecondaryButton
@@ -95,7 +99,8 @@ import kotlin.random.Random
  * The cover wheel, full screen: up to [Wheel.MAX_SLICES] of [books] (a random handful when there are
  * more) as slices of a wheel, each filled with its cover. The user flicks it round (or taps Spin); it
  * slows to a stop, and the book under the pointer is the pick, with Read (when a reader here opens
- * it), Details and Spin again. [onRead] and [onDetails] leave for the book.
+ * it), Details and Spin again. [onRead] and [onDetails] leave for the book. [byLength]: the user can
+ * narrow the wheel to books of one length.
  */
 @Composable
 fun CoverWheelDialog(
@@ -103,12 +108,13 @@ fun CoverWheelDialog(
     onDismiss: () -> Unit,
     onRead: (WantToReadBook) -> Unit,
     onDetails: (WantToReadBook) -> Unit,
+    byLength: Boolean = false,
 ) {
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
-        CoverWheelContent(books, onClose = onDismiss, onRead = onRead, onDetails = onDetails)
+        CoverWheelContent(books, onClose = onDismiss, onRead = onRead, onDetails = onDetails, byLength = byLength)
     }
 }
 
@@ -122,6 +128,57 @@ fun CoverWheelContent(
     /** Where the wheel starts, turned clockwise; with [initialPick], a spin already ended there (previews). */
     initialAngle: Float = 0f,
     initialPick: Long? = null,
+    byLength: Boolean = false,
+) {
+    var length by rememberSaveable { mutableStateOf<BookLength?>(null) }
+    val onWheel = if (byLength) Wheel.ofLength(books, length) else books
+    // A wheel of its own per length: a spin going, or a pick, goes with the wheel it was on.
+    key(length) {
+        WheelBody(onWheel, onClose, onRead, onDetails, modifier, initialAngle, initialPick) {
+            if (byLength) LengthChips(books, length, onPick = { length = it })
+        }
+    }
+}
+
+/** The lengths to spin for; one with too few books for a wheel is off. */
+@Composable
+private fun LengthChips(books: List<WantToReadBook>, selected: BookLength?, onPick: (BookLength?) -> Unit) {
+    val counts = remember(books) { books.groupingBy { it.length }.eachCount() }
+    FlowRow(
+        Modifier.padding(bottom = 16.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+    ) {
+        (listOf(null) + BookLength.entries).forEach { length ->
+            val count = if (length == null) books.size else counts[length] ?: 0
+            FilterChip(
+                selected = length == selected,
+                onClick = { onPick(length) },
+                label = { Text(stringResource(lengthLabel(length)), maxLines = 1) },
+                enabled = count >= Wheel.MIN_SLICES,
+                shape = RoundedCornerShape(OttershelfTheme.radii.md),
+            )
+        }
+    }
+}
+
+private fun lengthLabel(length: BookLength?): Int = when (length) {
+    null -> R.string.nextread_length_any
+    BookLength.SHORT -> R.string.nextread_length_short
+    BookLength.STANDARD -> R.string.nextread_length_standard
+    BookLength.LONG -> R.string.nextread_length_long
+    BookLength.EPIC -> R.string.nextread_length_epic
+}
+
+@Composable
+private fun WheelBody(
+    books: List<WantToReadBook>,
+    onClose: () -> Unit,
+    onRead: (WantToReadBook) -> Unit,
+    onDetails: (WantToReadBook) -> Unit,
+    modifier: Modifier,
+    initialAngle: Float,
+    initialPick: Long?,
+    above: @Composable () -> Unit,
 ) {
     val colors = OttershelfTheme.colors
     // Which books are on the wheel, kept across rotation (so the pick stays on its slice).
@@ -239,6 +296,7 @@ fun CoverWheelContent(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center,
             ) {
+                above()
                 Box(contentAlignment = Alignment.TopCenter) {
                     CoverWheel(
                         slices = slices,

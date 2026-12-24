@@ -4,6 +4,7 @@ import kotlinx.coroutines.test.runTest
 import io.github.ottershelf.core.model.BookCard
 import io.github.ottershelf.core.model.BookFile
 import io.github.ottershelf.core.model.ReadStatusInfo
+import io.github.ottershelf.feature.wanttoread.BookLength
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -201,5 +202,14 @@ class NextReadTest {
         assertFalse(JustFinished.offer(finished("2026-12-09", status = "reading"), today) { false })
         assertFalse(JustFinished.offer(finished(null), today) { false })
         assertFalse(JustFinished.offer(null, today) { false })
+    }
+
+    @Test
+    fun `the wheel takes the books of one length, or all when too few are`() = runTest {
+        val lengths = mapOf(1L to BookLength.SHORT, 2L to BookLength.SHORT, 3L to BookLength.EPIC)
+        val books = loader.books((1L..4L).map { card(it) }, excludeId = null) { lengths[it] }
+        assertEquals(listOf(1L, 2L), Wheel.ofLength(books, BookLength.SHORT).map { it.bookId })
+        assertEquals(4, Wheel.ofLength(books, BookLength.EPIC).size)
+        assertEquals(4, Wheel.ofLength(books, null).size)
     }
 }

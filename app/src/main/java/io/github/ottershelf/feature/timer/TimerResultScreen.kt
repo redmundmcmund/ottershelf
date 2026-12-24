@@ -49,6 +49,7 @@ import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import io.github.ottershelf.AppContainer
 import io.github.ottershelf.R
+import io.github.ottershelf.core.tracking.PercentText
 import io.github.ottershelf.core.network.ApiJson
 import io.github.ottershelf.core.settings.ProgressUnit
 import io.github.ottershelf.core.tracking.FinishedTimer
@@ -69,8 +70,6 @@ import io.github.ottershelf.ui.nav.AppNavigator
 import io.github.ottershelf.ui.nav.Route
 import io.github.ottershelf.ui.nav.appViewModel
 import io.github.ottershelf.ui.theme.OttershelfTheme
-import java.util.Locale
-import kotlin.math.roundToInt
 
 /**
  * The result screen: [summary] once the session is saved; before that (opened from the "save your
@@ -313,11 +312,8 @@ private fun ResultBody(summary: SessionSummary, onDone: () -> Unit, next: @Compo
 
     if (!rejected) {
         val tiles = buildList {
-            summary.pagesRead?.let { add(Triple("BookOpen", it.toString(), stringResource(R.string.timer_stat_pages))) }
-                ?: summary.percentGained?.let { add(Triple("BookOpen", signedPercent(it), stringResource(R.string.timer_stat_progress))) }
-            summary.pagesPerHour?.let { add(Triple("Gauge", it.roundToInt().toString(), stringResource(R.string.timer_stat_speed))) }
-            summary.pagesLeft?.let { add(Triple("Book", it.toString(), stringResource(R.string.timer_stat_pages_left))) }
-                ?: summary.percentLeft?.let { add(Triple("Book", stringResource(R.string.timer_percent, it.roundToInt()), stringResource(R.string.timer_stat_percent_left))) }
+            summary.percentGained?.let { add(Triple("BookOpen", stringResource(R.string.timer_progress, PercentText.signed(it)), stringResource(R.string.timer_stat_progress))) }
+            summary.percentLeft?.let { add(Triple("Book", stringResource(R.string.timer_progress, PercentText.of(it)), stringResource(R.string.timer_stat_percent_left))) }
             summary.timeLeftSeconds?.let { add(Triple("Hourglass", durationText(it), stringResource(R.string.timer_stat_time_left))) }
         }
         tiles.chunked(2).forEach { row ->
@@ -365,12 +361,4 @@ private fun GoalCard(summary: SessionSummary) {
             color = colors.mutedForeground,
         )
     }
-}
-
-/** "+4.5%" / "-2%". */
-@Composable
-private fun signedPercent(value: Double): String {
-    val rounded = (value * 10).roundToInt() / 10.0
-    val text = if (rounded % 1.0 == 0.0) rounded.toInt().toString() else String.format(Locale.getDefault(), "%.1f", rounded)
-    return stringResource(R.string.timer_signed_percent, if (rounded > 0) "+$text" else text)
 }

@@ -8,14 +8,16 @@ import io.github.ottershelf.core.format.BookFormats
 import io.github.ottershelf.core.model.BookCard
 import io.github.ottershelf.core.model.BookFile
 import io.github.ottershelf.core.model.ReadStatus
+import io.github.ottershelf.feature.wanttoread.BookLength
 import kotlin.math.floor
 
 /**
  * A book on the user's Want to read list, as the next-read picker and the wheel show it: [card] from
  * the books query, its [cover] (a thumbnail URL, or null for the generated one) and [file], the file
- * Read opens (null when no reader here opens any, or its files are missing from the server).
+ * Read opens (null when no reader here opens any, or its files are missing from the server); its
+ * [length], when its page count is known.
  */
-data class WantToReadBook(val card: BookCard, val cover: Any?, val file: BookFile?) {
+data class WantToReadBook(val card: BookCard, val cover: Any?, val file: BookFile?, val length: BookLength? = null) {
     val bookId: Long get() = card.id
     val title: String? get() = card.title?.takeIf { it.isNotBlank() }
     val authors: String? get() = card.authors.joinToString(", ").ifEmpty { null }
@@ -34,11 +36,12 @@ class WantToReadLoader(
     private val statusOf: (bookId: Long, fromServer: String?) -> String? = { _, s -> s },
     private val io: CoroutineDispatcher = Dispatchers.IO,
 ) {
-    suspend fun books(cards: List<BookCard>, excludeId: Long?): List<WantToReadBook> =
+    /** [lengthOf]: a book's length by its id, null when unknown. */
+    suspend fun books(cards: List<BookCard>, excludeId: Long?, lengthOf: (Long) -> BookLength? = { null }): List<WantToReadBook> =
         cards
             .filter { it.id != excludeId && statusOf(it.id, it.readStatus?.status).let { s -> s == null || s == ReadStatus.WANT_TO_READ.value } }
             .distinctBy { it.id }
-            .map { card -> WantToReadBook(card, cover(card), serverFile(card)?.let { readFile(card, it) }) }
+            .map { card -> WantToReadBook(card, cover(card), serverFile(card)?.let { readFile(card, it) }, lengthOf(card.id)) }
 
     private fun serverFile(card: BookCard): BookFile? =
         if (card.status == null || card.status == PRESENT) BookFormats.pickFile(card.files) else null
@@ -66,6 +69,10 @@ internal object Wheel {
 
     /** Fewer than this and there's nothing to spin for. */
     const val MIN_SLICES = 2
+
+    /** The [books] of [length] (null: all); all of them when too few are that long to spin for. */
+    fun ofLength(books: List<WantToReadBook>, length: BookLength?): List<WantToReadBook> =
+        if (length == null) books else books.filter { it.length == length }.takeIf { it.size >= MIN_SLICES } ?: books
 
     fun sweep(slices: Int): Float = 360f / slices
 

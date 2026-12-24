@@ -144,7 +144,7 @@ class ReadingDatesScreenshotTest {
                     totalSeconds = 1500,
                     zone = ZoneId.of("Europe/Dublin"),
                     sessions = listOf(
-                        DaySessionRow(1, 5, "Middlemarch", fakeCover(5), day.atTime(7, 40).atZone(ZoneId.of("Europe/Dublin")).toInstant().toEpochMilli(), day.atTime(8, 5).atZone(ZoneId.of("Europe/Dublin")).toInstant().toEpochMilli(), 1500, 3.2, pages = 28),
+                        DaySessionRow(1, 5, "Middlemarch", fakeCover(5), day.atTime(7, 40).atZone(ZoneId.of("Europe/Dublin")).toInstant().toEpochMilli(), day.atTime(8, 5).atZone(ZoneId.of("Europe/Dublin")).toInstant().toEpochMilli(), 1500, 3.2),
                     ),
                     readings = listOf(
                         DayReadingRow(2, "The White Company", fakeCover(2), MarkKind.FINISHED),

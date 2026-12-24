@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.ottershelf.R
 import io.github.ottershelf.core.settings.ProgressUnit
+import io.github.ottershelf.core.tracking.PercentText
 import io.github.ottershelf.ui.components.AccentButton
 import io.github.ottershelf.ui.components.SecondaryButton
 import io.github.ottershelf.ui.theme.OttershelfTheme
@@ -72,8 +73,8 @@ internal fun SaveSessionSheet(
 }
 
 /**
- * Where did the user get to? The page reached with the total of the user's edition (shown and editable), or a
- * percentage; empty saves the time only. Under 10 s there is nothing to save: Discard instead.
+ * Where did the user get to? A percentage, or the page reached with the total of the user's edition (shown and
+ * editable); empty saves the time only. Under 10 s there is nothing to save: Discard instead.
  */
 @Composable
 internal fun SaveSessionForm(
@@ -118,9 +119,9 @@ internal fun SaveSessionForm(
             }
         } else {
             Segmented(
-                options = listOf(stringResource(R.string.timer_unit_pages), stringResource(R.string.timer_unit_percent)),
-                selected = if (unit == ProgressUnit.PAGE) 0 else 1,
-                onSelect = { unit = if (it == 0) ProgressUnit.PAGE else ProgressUnit.PERCENT },
+                options = listOf(stringResource(R.string.timer_unit_percent), stringResource(R.string.timer_unit_pages)),
+                selected = if (unit == ProgressUnit.PERCENT) 0 else 1,
+                onSelect = { unit = if (it == 0) ProgressUnit.PERCENT else ProgressUnit.PAGE },
                 modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(16.dp))
@@ -187,7 +188,7 @@ internal fun SaveSessionForm(
                     form.startPercent?.let { start ->
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            stringResource(R.string.timer_started_percent, ProgressInput.percentText(start)),
+                            stringResource(R.string.timer_started_percent, PercentText.of(start)),
                             style = MaterialTheme.typography.bodySmall,
                             color = colors.mutedForeground,
                         )

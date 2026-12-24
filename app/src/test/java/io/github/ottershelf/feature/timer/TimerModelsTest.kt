@@ -29,28 +29,34 @@ class TimerModelsTest {
     }
 
     @Test
+    fun aPercentageLeftAsItWasIsNoProgress() {
+        assertEquals(28.02, ProgressEntry.Percent(28.0).from(28.02), 0.0)
+        assertEquals(31.4, ProgressEntry.Percent(31.4).from(28.02), 0.0)
+        assertEquals(100.0, ProgressEntry.Percent(100.0).from(99.97), 0.0)
+        assertEquals(5.0, ProgressEntry.Percent(5.0).from(null), 0.0)
+    }
+
+    @Test
     fun summaryNumbers() {
         val s = SessionSummary(
             bookId = 1, sessionId = "s", activeSeconds = 30 * 60, outcome = SaveOutcome.Sent,
-            total = 464, startPage = 130, endPage = 150, startPercent = 28.02, endPercent = 32.33,
+            startPercent = 28.0, endPercent = 32.0,
         )
         assertEquals(30, s.minutes)
-        assertEquals(20, s.pagesRead)
-        assertEquals(40.0, s.pagesPerHour!!, 0.001)
-        assertEquals(314, s.pagesLeft)
-        // No book pace yet: this session's 40 pages an hour.
-        assertEquals((314 / 40.0 * 3600).toLong(), s.timeLeftSeconds)
+        assertEquals(4.0, s.percentGained!!, 0.001)
+        // No book pace yet: this session's 8 percent an hour.
+        assertEquals(30_600L, s.timeLeftSeconds)
         // The book's pace wins when the server has one.
-        assertEquals(3600L * 314 / 60, s.copy(bookPagesPerHour = 60.0).timeLeftSeconds)
+        assertEquals(61_200L, s.copy(bookPercentPerHour = 4.0).timeLeftSeconds)
+        assertFalse(s.reachedEnd)
+        assertTrue(s.copy(endPercent = 100.0).reachedEnd)
         assertFalse(s.showsGoal)
         assertTrue(s.copy(dailyGoalMinutes = 30, todaySeconds = 1200).showsGoal)
     }
 
     @Test
-    fun summaryWithoutPages() {
+    fun summaryOfAQueuedSession() {
         val s = SessionSummary(bookId = 1, sessionId = "s", activeSeconds = 1800, outcome = SaveOutcome.Queued, startPercent = 10.0, endPercent = 15.0)
-        assertNull(s.pagesRead)
-        assertNull(s.pagesPerHour)
         assertEquals(5.0, s.percentGained!!, 0.001)
         assertEquals(85.0, s.percentLeft!!, 0.001)
         // 10 percent an hour: 8.5 hours left.

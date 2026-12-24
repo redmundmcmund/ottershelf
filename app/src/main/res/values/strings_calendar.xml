@@ -56,13 +56,8 @@
     <string name="calendar_day_failed">Couldn\'t load this day</string>
     <!-- Start – end -->
     <string name="calendar_session_span">%1$s – %2$s</string>
-    <!-- Sign, then pages: "+23 pages" -->
-    <plurals name="calendar_pages_read">
-        <item quantity="one">%1$s%2$d page</item>
-        <item quantity="other">%1$s%2$d pages</item>
-    </plurals>
-    <!-- Sign, then the number: "+4.5%" -->
-    <string name="calendar_percent_read">%1$s%2$s%%</string>
+    <!-- Progress gained, signed: "+4.5%" -->
+    <string name="calendar_percent_read">%1$s%%</string>
     <string name="calendar_of_minutes">of %1$d min</string>
     <string name="calendar_goal_reached">Daily goal reached</string>
     <string name="calendar_goal_to_go">%1$d min to go</string>

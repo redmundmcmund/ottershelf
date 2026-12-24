@@ -31,6 +31,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.ottershelf.R
+import io.github.ottershelf.core.tracking.PercentText
 import io.github.ottershelf.core.model.ReadStatus
 import io.github.ottershelf.ui.components.BookCover
 import io.github.ottershelf.ui.components.CardRow
@@ -52,8 +53,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.util.Locale
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 /** One day's reading ([Route.Day.date] is `YYYY-MM-DD`). */
 @Composable
@@ -279,18 +278,9 @@ private fun SessionsCard(state: DayUiState, onOpenBook: (DaySessionRow) -> Unit)
     }
 }
 
-/** "+23 pages" (from the user's page total), else "+4.5%"; null when the session has no progress. */
+/** "+4.5%", and whether it is a gain; null when the session has no progress. */
 @Composable
 private fun progressText(row: DaySessionRow): Pair<String, Boolean>? {
-    val pages = row.pages
-    val percent = row.percent ?: return null
-    if (pages != null) {
-        if (pages == 0) return null
-        val sign = if (pages > 0) "+" else "-"
-        return pluralStringResource(R.plurals.calendar_pages_read, abs(pages), sign, abs(pages)) to (pages > 0)
-    }
-    val rounded = (percent * 10).roundToInt() / 10.0
-    if (rounded == 0.0) return null
-    val text = if (rounded % 1.0 == 0.0) abs(rounded).toInt().toString() else String.format(Locale.getDefault(), "%.1f", abs(rounded))
-    return stringResource(R.string.calendar_percent_read, if (rounded > 0) "+" else "-", text) to (rounded > 0)
+    val percent = row.percent?.takeIf { PercentText.tenths(it) != 0.0 } ?: return null
+    return stringResource(R.string.calendar_percent_read, PercentText.signed(percent)) to (percent > 0)
 }

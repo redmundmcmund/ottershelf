@@ -26,4 +26,10 @@
         <item quantity="one">Wheel of %1$d cover</item>
         <item quantity="other">Wheel of %1$d covers</item>
     </plurals>
+    <!-- The cover wheel's book lengths. -->
+    <string name="nextread_length_any">Any</string>
+    <string name="nextread_length_short">Short</string>
+    <string name="nextread_length_standard">Standard</string>
+    <string name="nextread_length_long">Long</string>
+    <string name="nextread_length_epic">Epic</string>
 </resources>

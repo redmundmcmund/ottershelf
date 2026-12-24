@@ -86,6 +86,45 @@ class WantToReadShelfTest {
     }
 
     @Test
+    fun lengthsAreKeptWhenAskedForAndOutliveAFailure() = runTest {
+        val pages = mapOf(1L to 250, 2L to 251, 3L to 1178)
+        val server = Server((1L..4L).map { book(it) })
+        var on = false
+        var lengthsFail = false
+        val shelf = WantToReadShelf(folder.root, { "me@server" }, { body ->
+            val rule = body.filter!!.rules.firstOrNull { it.field == "pageCount" }
+            if (rule == null) {
+                server.fetch(body)
+            } else {
+                if (lengthsFail) throw IOException("gone")
+                val range = rule.value!!.jsonPrimitive.content.toInt()..rule.valueTo!!.jsonPrimitive.content.toInt()
+                val found = server.books.filter { pages[it.id]?.let { p -> p in range } == true }
+                BooksPage(found, found.size, 0, 200)
+            }
+        }, this, io = UnconfinedTestDispatcher(testScheduler), withLengths = { on })
+        assertTrue(shelf.refresh())
+        assertTrue(shelf.read()!!.lengths.isEmpty())
+        on = true
+        assertTrue(shelf.refresh())
+        // Book 4's pages aren't known.
+        val expected = mapOf(1L to BookLength.SHORT, 2L to BookLength.STANDARD, 3L to BookLength.EPIC)
+        assertEquals(expected, shelf.read()!!.lengths)
+        lengthsFail = true
+        assertTrue(shelf.refresh())
+        assertEquals(expected, shelf(server).read()!!.lengths)
+    }
+
+    @Test
+    fun everyPageCountHasOneLength() {
+        assertNull(BookLength.of(null))
+        assertNull(BookLength.of(0))
+        assertEquals(
+            listOf(BookLength.SHORT, BookLength.SHORT, BookLength.STANDARD, BookLength.STANDARD, BookLength.LONG, BookLength.LONG, BookLength.EPIC),
+            listOf(1, 250, 251, 375, 376, 799, 800).map(BookLength::of),
+        )
+    }
+
+    @Test
     fun aListFetchedForAnAccountThatSignedOutMeanwhileIsNotKept() = runTest {
         var account = "me@server"
         val server = Server(listOf(book(1)))

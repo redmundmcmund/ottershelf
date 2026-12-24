@@ -40,6 +40,8 @@ data class SettingsUiState(
     val signingOut: Boolean = false,
     /** Offer the next book of a series when the user finishes one (AppSettings.nextInSeries, on the account). */
     val nextInSeries: Boolean = true,
+    /** Pick a book length on the cover wheel (AppSettings.wheelLengths, on the account). */
+    val wheelLengths: Boolean = false,
     /** Download ebooks the first time they're opened (KeepOnOpen, on this device). */
     val keepOnOpen: Boolean = true,
     /** The account may edit book details: the Editing group shows. */
@@ -79,6 +81,7 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
         prefs = prefs,
         signingOut = busy,
         nextInSeries = app.nextInSeries,
+        wheelLengths = app.wheelLengths,
         keepOnOpen = keep,
         canEditBooks = canEditDetails(user),
         fullEditing = full,
@@ -86,6 +89,12 @@ class SettingsViewModel(private val container: AppContainer) : ViewModel() {
 
     /** Saved to the account's app settings (sent a moment later, or when back online). */
     fun setNextInSeries(on: Boolean) = container.appSettings.update { it.copy(nextInSeries = on) }
+
+    /** As [setNextInSeries]; switched on, the Want to read list's lengths are fetched for the wheel. */
+    fun setWheelLengths(on: Boolean) {
+        container.appSettings.update { it.copy(wheelLengths = on) }
+        if (on) container.wantToRead.refreshLater()
+    }
 
     /** On this device only: its storage is what the copies use. */
     fun setKeepOnOpen(on: Boolean) {

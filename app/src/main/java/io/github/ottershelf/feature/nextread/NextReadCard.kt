@@ -105,6 +105,7 @@ fun NextReadCard(
     if (spinning && books.size >= Wheel.MIN_SLICES) {
         CoverWheelDialog(
             books = books,
+            byLength = (ui.state as? NextReadState.Books)?.byLength == true,
             onDismiss = { spinning = false },
             onRead = { book -> ui.readRoute(book)?.let { spinning = false; onOpen(it) } },
             onDetails = { book -> spinning = false; onOpen(ui.detailsRoute(book)) },

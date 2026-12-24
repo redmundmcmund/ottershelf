@@ -16,15 +16,21 @@ import io.github.ottershelf.core.model.ReadStatus
 import io.github.ottershelf.core.network.ApiJson
 import io.github.ottershelf.feature.library.ListQueryBody
 import io.github.ottershelf.feature.library.ListSort
+import io.github.ottershelf.feature.library.QueryGroup
 import io.github.ottershelf.feature.library.QueryPage
+import io.github.ottershelf.feature.library.QueryRule
 import io.github.ottershelf.feature.library.SortField
 import io.github.ottershelf.feature.library.querySegments
 import java.io.File
 import java.io.IOException
 
-/** The Want to read list as kept on the phone: every book on it, newest added first, and when it was fetched. */
+/**
+ * The Want to read list as kept on the phone: every book on it, newest added first, and when it was
+ * fetched. [lengths]: how long each is, by book id, for those whose page count the server knows
+ * (empty until the lengths are asked for).
+ */
 @Serializable
-data class WantToReadCopy(val savedAt: Long, val books: List<BookCard>)
+data class WantToReadCopy(val savedAt: Long, val books: List<BookCard>, val lengths: Map<Long, BookLength> = emptyMap())
 
 /**
  * The signed-in account's Want to read list, kept on the phone so it is there offline: the drawer's
@@ -47,6 +53,8 @@ class WantToReadShelf(
     private val now: () -> Long = System::currentTimeMillis,
     /** Whether the server folds linked editions into one card (core.network.ServerFeatures). */
     private val collapseLinked: suspend () -> Boolean = { false },
+    /** Whether to fetch the books' lengths too (AppSettings.wheelLengths): a query more per length. */
+    private val withLengths: () -> Boolean = { false },
 ) {
     private val lock = Mutex()
 
@@ -74,9 +82,18 @@ class WantToReadShelf(
         } catch (e: IOException) {
             return false
         }
+        val lengths = if (withLengths()) {
+            try {
+                fetchLengths()
+            } catch (e: IOException) {
+                null // the list itself came: keep the lengths known before
+            }
+        } else {
+            null
+        }
         // Signed out or switched account meanwhile: the list isn't this account's.
         if (account() != key) return false
-        lock.withLock { save(key, WantToReadCopy(now(), books)) }
+        lock.withLock { save(key, WantToReadCopy(now(), books, lengths ?: load(key)?.lengths.orEmpty())) }
         return true
     }
 
@@ -124,6 +141,26 @@ class WantToReadShelf(
             page++
         }
         return books.distinctBy { it.id }.take(MAX_BOOKS)
+    }
+
+    /**
+     * The books' lengths, by id. Cards carry no page count, so each length is asked for as a filter.
+     * Linked editions aren't folded here: the card standing for them may have any of their ids.
+     */
+    private suspend fun fetchLengths(): Map<Long, BookLength> {
+        val segment = querySegments(ListSort(SortField.ADDED, descending = true), ReadStatus.WANT_TO_READ).single()
+        val lengths = HashMap<Long, BookLength>()
+        for (length in BookLength.entries) {
+            val filter = QueryGroup(rules = segment.filter?.rules.orEmpty() + QueryRule.between("pageCount", length.pages))
+            var page = 0
+            while (page * PAGE < MAX_BOOKS) {
+                val result = fetch(ListQueryBody(segment.sort, QueryPage(page, PAGE), filter))
+                result.items.forEach { lengths[it.id] = length }
+                page++
+                if (result.items.size < PAGE || page * PAGE >= result.total) break
+            }
+        }
+        return lengths
     }
 
     private suspend fun load(key: String): WantToReadCopy? {

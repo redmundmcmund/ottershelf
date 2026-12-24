@@ -43,10 +43,14 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.ottershelf.R
 import io.github.ottershelf.core.model.BookDetail
+import io.github.ottershelf.core.settings.ProgressUnit
 import io.github.ottershelf.core.tracking.AttemptOutcome
 import io.github.ottershelf.core.tracking.BookSession
 import io.github.ottershelf.core.tracking.PageMath
 import io.github.ottershelf.core.util.IsoTime
+import io.github.ottershelf.feature.timer.ProgressEntry
+import io.github.ottershelf.feature.timer.ProgressInput
+import io.github.ottershelf.feature.timer.Segmented
 import io.github.ottershelf.ui.icons.LucideIcon
 import io.github.ottershelf.ui.theme.OttershelfTheme
 import java.time.Instant
@@ -154,6 +158,7 @@ internal fun TrackingDialogs(
         )
         TrackingDialog.LogSession -> LogSessionDialog(
             total = progress.total,
+            startUnit = tracking.settings.progressUnits[book.id] ?: ProgressUnit.PERCENT,
             zone = zone,
             onDismiss = close,
             onSave = { start, minutes, percent ->
@@ -259,10 +264,17 @@ private fun NumberDialog(
 }
 
 @Composable
-private fun NumberField(value: String, onChange: (String) -> Unit, modifier: Modifier = Modifier, label: String? = null, error: String? = null) {
+private fun NumberField(
+    value: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    label: String? = null,
+    error: String? = null,
+    decimal: Boolean = false,
+) {
     OutlinedTextField(
         value = value,
-        onValueChange = { v -> onChange(v.filter(Char::isDigit).take(5)) },
+        onValueChange = { v -> onChange(v.filter { it.isDigit() || (decimal && (it == '.' || it == ',')) }.take(5)) },
         modifier = modifier,
         label = label?.let { { Text(it) } },
         singleLine = true,
@@ -270,32 +282,40 @@ private fun NumberField(value: String, onChange: (String) -> Unit, modifier: Mod
         supportingText = error?.let { { Text(it) } },
         shape = RoundedCornerShape(OttershelfTheme.radii.md),
         textStyle = MaterialTheme.typography.bodyLarge,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        keyboardOptions = KeyboardOptions(keyboardType = if (decimal) KeyboardType.Decimal else KeyboardType.Number),
     )
 }
 
 /**
  * Log a session by hand: date, start time (in [zone], the account's, as the log shows them),
- * minutes and (optionally) the page reached.
+ * minutes and (optionally) the progress reached: a percentage, or a page when the [total] is known.
  */
 @Composable
-private fun LogSessionDialog(total: Int?, zone: ZoneId, onDismiss: () -> Unit, onSave: (startMs: Long, minutes: Int, percent: Double?) -> Unit) {
+private fun LogSessionDialog(
+    total: Int?,
+    startUnit: ProgressUnit,
+    zone: ZoneId,
+    onDismiss: () -> Unit,
+    onSave: (startMs: Long, minutes: Int, percent: Double?) -> Unit,
+) {
     var minutesText by rememberSaveable { mutableStateOf("30") }
     val minutes = minutesText.toIntOrNull()
     // Half an hour ago, date and time from the same moment (just after midnight that is yesterday).
     val defaultStart = remember { LocalDateTime.now(zone).minusMinutes(30).withSecond(0).withNano(0) }
     var date by rememberSaveable(stateSaver = LocalDateSaver) { mutableStateOf(defaultStart.toLocalDate()) }
     var time by rememberSaveable(stateSaver = LocalTimeSaver) { mutableStateOf(defaultStart.toLocalTime()) }
+    var pickedUnit by rememberSaveable { mutableStateOf(startUnit) }
+    val unit = if (total == null) ProgressUnit.PERCENT else pickedUnit
     var pageText by rememberSaveable { mutableStateOf("") }
-    val page = pageText.toIntOrNull()
+    var percentText by rememberSaveable { mutableStateOf("") }
+    val (entry, problem) = ProgressInput.parse(unit, pageText, total?.toString().orEmpty(), percentText)
     val startMs = LocalDateTime.of(date, time).atZone(zone).toInstant().toEpochMilli()
     val minutesError = if (minutes == null || minutes !in 1..1440) stringResource(R.string.book_log_minutes_invalid) else null
     val futureError = if (startMs > System.currentTimeMillis()) stringResource(R.string.book_log_future) else null
-    val limit = total ?: 100
-    val pageError = if (page != null && page > limit) {
-        if (total != null) stringResource(R.string.book_log_page_invalid, total) else stringResource(R.string.book_log_percent_invalid)
-    } else {
-        null
+    val reachedError = when {
+        problem == null -> null
+        unit == ProgressUnit.PAGE && total != null -> stringResource(R.string.book_log_page_invalid, total)
+        else -> stringResource(R.string.book_log_percent_invalid)
     }
     var picking by rememberSaveable { mutableStateOf<Picker?>(null) }
     AlertDialog(
@@ -309,22 +329,32 @@ private fun LogSessionDialog(total: Int?, zone: ZoneId, onDismiss: () -> Unit, o
                 FieldButton("Clock", time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))) { picking = Picker.Time }
                 futureError?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = OttershelfTheme.colors.destructive) }
                 NumberField(minutesText, { minutesText = it }, Modifier.fillMaxWidth(), stringResource(R.string.book_field_minutes), minutesError)
-                NumberField(
-                    pageText,
-                    { pageText = it },
-                    Modifier.fillMaxWidth(),
-                    if (total != null) stringResource(R.string.book_field_page, total) else stringResource(R.string.book_field_percent),
-                    pageError,
-                )
+                if (total != null) {
+                    Segmented(
+                        options = listOf(stringResource(R.string.timer_unit_percent), stringResource(R.string.timer_unit_pages)),
+                        selected = if (unit == ProgressUnit.PERCENT) 0 else 1,
+                        onSelect = { pickedUnit = if (it == 0) ProgressUnit.PERCENT else ProgressUnit.PAGE },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                if (unit == ProgressUnit.PAGE && total != null) {
+                    NumberField(pageText, { pageText = it }, Modifier.fillMaxWidth(), stringResource(R.string.book_field_page, total), reachedError)
+                } else {
+                    NumberField(percentText, { percentText = it }, Modifier.fillMaxWidth(), stringResource(R.string.book_field_percent), reachedError, decimal = true)
+                }
             }
         },
         confirmButton = {
             TextButton(
                 onClick = {
-                    val percent = page?.let { if (total != null) PageMath.pageToPercent(it, total) else it.toDouble() }
+                    val percent = when (entry) {
+                        is ProgressEntry.Pages -> PageMath.pageToPercent(entry.page, entry.total)
+                        is ProgressEntry.Percent -> entry.percent
+                        else -> null
+                    }
                     onSave(startMs, minutes ?: return@TextButton, percent)
                 },
-                enabled = minutesError == null && futureError == null && pageError == null,
+                enabled = minutesError == null && futureError == null && reachedError == null,
             ) { Text(stringResource(R.string.book_save)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.book_cancel)) } },

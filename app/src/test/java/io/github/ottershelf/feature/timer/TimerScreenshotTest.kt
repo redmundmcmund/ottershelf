@@ -84,7 +84,7 @@ class TimerScreenshotTest {
     fun save() = captureDark("timer/save") {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.BottomCenter) {
             SaveSessionForm(
-                form = SaveForm(activeMs = 754_000, title = book.title, startPage = 130, total = 464, startPercent = 28.02, unit = ProgressUnit.PAGE),
+                form = SaveForm(activeMs = 754_000, title = book.title, startPage = 130, total = 464, startPercent = 28.02, unit = ProgressUnit.PERCENT),
                 saving = false,
                 error = null,
                 onSave = { _, _ -> },
@@ -104,8 +104,8 @@ class TimerScreenshotTest {
                 loaded = true,
                 summary = SessionSummary(
                     bookId = 1, sessionId = "s1", title = book.title, authors = book.authors, activeSeconds = 32 * 60,
-                    outcome = SaveOutcome.Sent, total = 464, startPage = 130, endPage = 152, startPercent = 28.02, endPercent = 32.76,
-                    bookPagesPerHour = 38.5, todaySeconds = 41 * 60, dailyGoalMinutes = 30,
+                    outcome = SaveOutcome.Sent, startPercent = 28.02, endPercent = 32.76,
+                    bookPercentPerHour = 8.3, todaySeconds = 41 * 60, dailyGoalMinutes = 30,
                 ),
             ),
         )

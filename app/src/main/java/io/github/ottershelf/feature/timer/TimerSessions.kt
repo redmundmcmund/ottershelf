@@ -92,7 +92,7 @@ internal class TimerSessions(private val container: AppContainer) {
             serverPageCount = detail.pageCount?.takeIf { it > 0 },
             percent = percent,
             page = PageMath.currentPage(total, percent, override, lastEnd),
-            unit = settings.progressUnits[bookId] ?: ProgressUnit.PAGE,
+            unit = settings.progressUnits[bookId] ?: ProgressUnit.PERCENT,
             startPercent = startPercent,
             startPage = PageMath.currentPage(total, startPercent, override, sinceEnd),
         )
@@ -103,7 +103,7 @@ internal class TimerSessions(private val container: AppContainer) {
         val total = book?.pageTotal
         val startPercent = startProgress ?: book?.startProgress
         val startPage = if (total != null && startPercent != null) PageMath.percentToPage(startPercent, total) else book?.startPage
-        return SaveForm(activeMs, title ?: book?.title, startPage, total, startPercent, book?.unit ?: ProgressUnit.PAGE)
+        return SaveForm(activeMs, title ?: book?.title, startPage, total, startPercent, book?.unit ?: ProgressUnit.PERCENT)
     }
 
     /**
@@ -131,7 +131,6 @@ internal class TimerSessions(private val container: AppContainer) {
         val bookId = finished.bookId
         rememberChoices(bookId, book, entry, unit)
 
-        val total = (entry as? ProgressEntry.Pages)?.total ?: form.total
         val startPage = form.startPage
         val startPercent = when {
             entry is ProgressEntry.Pages && startPage != null -> PageMath.pageToPercent(startPage, entry.total)
@@ -139,12 +138,7 @@ internal class TimerSessions(private val container: AppContainer) {
         }
         val endPercent = when (entry) {
             is ProgressEntry.Pages -> PageMath.pageToPercent(entry.page, entry.total)
-            is ProgressEntry.Percent -> entry.percent
-            ProgressEntry.None -> null
-        }
-        val endPage = when (entry) {
-            is ProgressEntry.Pages -> entry.page
-            is ProgressEntry.Percent -> total?.let { PageMath.percentToPage(entry.percent, it) }
+            is ProgressEntry.Percent -> entry.from(startPercent)
             ProgressEntry.None -> null
         }
         val result = container.tracking.logTimedSession(
@@ -180,7 +174,7 @@ internal class TimerSessions(private val container: AppContainer) {
         } else {
             null
         }
-        val pace = extras?.first?.let { PageMath.pace(it, total) }
+        val pace = extras?.first?.let { PageMath.pace(it, total = null) }
         val summary = SessionSummary(
             bookId = bookId,
             sessionId = finished.sessionId,
@@ -189,12 +183,8 @@ internal class TimerSessions(private val container: AppContainer) {
             activeSeconds = finished.activeSeconds,
             outcome = outcome,
             message = (result as? SessionSaveResult.Rejected)?.message,
-            total = total,
-            startPage = if (endPage != null) startPage else null,
-            endPage = endPage,
             startPercent = startPercent,
             endPercent = endPercent,
-            bookPagesPerHour = pace?.pagesPerHour,
             bookPercentPerHour = pace?.percentPerHour,
             todaySeconds = extras?.second,
             dailyGoalMinutes = container.appSettings.settings.value.dailyGoalMinutes,
@@ -242,7 +232,7 @@ internal class TimerSessions(private val container: AppContainer) {
         val settings = container.appSettings.settings.value
         val newTotal = (entry as? ProgressEntry.Pages)?.total
         val totalChanged = newTotal != null && newTotal != settings.pageTotal(bookId, book?.serverPageCount)
-        val unitChanged = unit != (settings.progressUnits[bookId] ?: ProgressUnit.PAGE)
+        val unitChanged = unit != (settings.progressUnits[bookId] ?: ProgressUnit.PERCENT)
         if (!totalChanged && !unitChanged) return
         container.appSettings.update { s ->
             var next = s
@@ -252,7 +242,7 @@ internal class TimerSessions(private val container: AppContainer) {
                 )
             }
             if (unitChanged) {
-                next = next.copy(progressUnits = if (unit == ProgressUnit.PAGE) next.progressUnits - bookId else next.progressUnits + (bookId to unit))
+                next = next.copy(progressUnits = if (unit == ProgressUnit.PERCENT) next.progressUnits - bookId else next.progressUnits + (bookId to unit))
             }
             next
         }

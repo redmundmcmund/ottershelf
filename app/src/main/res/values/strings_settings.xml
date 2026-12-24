@@ -11,6 +11,7 @@
     <string name="settings_appearance">Appearance</string>
     <string name="settings_appearance_summary">Theme: %1$s • Accent: %2$s • Background: %3$s</string>
     <string name="settings_next_in_series">Suggest the next in a series</string>
+    <string name="settings_wheel_lengths">Choose book length on the wheel</string>
     <string name="settings_keep_on_open">Keep books on this device</string>
     <string name="settings_sign_out">Sign out</string>
     <string name="settings_signing_out">Signing out…</string>
