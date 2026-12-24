@@ -1,0 +1,3 @@
+- Choose a book length on the next-read wheel: Short, Standard, Long or Epic. Turn it on in Settings > Reading
+- Reading sessions show progress as a percentage, which stays the same whatever your device or text size
+- Saving a session asks for a percentage first; you can still enter a page for a paper book
