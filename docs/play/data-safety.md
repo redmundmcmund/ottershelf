@@ -20,7 +20,7 @@ The definitions below are Google's, as used in the form:
 
 | Destination | What | When |
 |---|---|---|
-| The BookOrbit server whose address the user types | Username and password (sign-in only; the password is not stored), tokens, reading positions and sessions, statuses, ratings, private reviews, reading dates, goals, highlights, notes, bookmarks, quotes, likes, account settings used by the app, library searches, scanned or typed ISBNs, book requests, metadata edits, cover photos (only after the user confirms) | As the user uses the app; progress and sessions also by background sync |
+| The BookOrbit server whose address the user types | Username and password (sign-in only; the password is not stored), tokens, reading positions and sessions, statuses, ratings, private reviews, reading dates, goals, highlights, notes, bookmarks, quotes, likes, account settings used by the app, library searches, scanned or typed ISBNs, book requests (and, for an account that manages them, its decisions, notes and searches), metadata edits, cover photos (only after the user confirms) | As the user uses the app; progress and sessions also by background sync |
 | Wiktionary and Wikipedia (Wikimedia Foundation) | The word or phrase the user selected (at most twelve words), and requests for thumbnails | Only when the user taps Look up |
 | Other apps the user picks | Shared highlights, quote cards, Markdown exports, selected text, links | Only when the user shares or opens them |
 
@@ -78,7 +78,7 @@ Declare only the types below. For every one: **Collected: Yes. Shared: No.**
 | Personal info | **User IDs** | The username typed at sign-in, sent to the user's server | No | Required | App functionality; Account management |
 | Photos and videos | **Photos** | A cover photo the user takes or picks, uploaded to the user's server only after confirming it | No | Optional | App functionality |
 | App activity | **In-app search history** | Library searches and scanned or typed ISBNs (to the user's server); text the user looks up (to Wikimedia, on tap) | No | Optional | App functionality |
-| App activity | **Other user-generated content** | Highlights, notes, bookmarks, quotes, private reviews, ratings, book requests, metadata edits | No | Optional | App functionality |
+| App activity | **Other user-generated content** | Highlights, notes, bookmarks, quotes, private reviews, ratings, book requests and the notes on them, metadata edits | No | Optional | App functionality |
 | App activity | **Other actions** | Reading positions, reading sessions and timer sessions, read statuses and dates, reading goals, likes, Dashboard and appearance settings saved to the account | No | Required (progress sync is part of reading) | App functionality |
 
 Notes on the choices:

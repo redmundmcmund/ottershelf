@@ -16,6 +16,8 @@ import coil3.disk.DiskCache
 import coil3.network.DeDupeConcurrentRequestStrategy
 import coil3.network.okhttp.OkHttpNetworkFetcherFactory
 import coil3.request.crossfade
+import io.github.ottershelf.feature.requests.manage.ApiRequestsRemote
+import io.github.ottershelf.feature.requests.manage.RequestsRemote
 import io.github.ottershelf.feature.bookedit.LibraryRoles
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -280,6 +282,10 @@ class AppContainer(private val app: Application, private val tokenCipher: TokenC
     val trackingScheduler: TrackingScheduler by lazy { TrackingScheduler(app) }
 
     private val trackingRemote: TrackingRemote by lazy { ApiTrackingRemote(api) { auth.user.value } }
+
+    // --- managing book requests (feature.requests.manage) -----------------------------------------
+
+    val requestsRemote: RequestsRemote by lazy { ApiRequestsRemote(api) }
 
     /** The app's own users.settings key (`bookorbitAndroid`): page totals, daily goal, timer prefs. */
     val appSettings: AppSettingsRepository by lazy {

@@ -114,6 +114,14 @@ sealed interface Route : NavKey {
     @Serializable
     data class RequestBook(val isbn: String, val title: String? = null, val author: String? = null) : Route
 
+    /** One book request, for an account that can fulfil it (feature.requests.manage); [approve] asks where it goes at once. */
+    @Serializable
+    data class RequestDetail(val requestId: Long, val approve: Boolean = false) : Route
+
+    /** Finding the release a book request is fulfilled with. */
+    @Serializable
+    data class RequestReleases(val requestId: Long) : Route
+
     /**
      * The ISBN barcode scanner (feature.scan). [forTimer]: picking the book for the reading timer,
      * so a match opens its Timer rather than its page. [pick]: picking a book for the screen that

@@ -106,7 +106,7 @@ class ShellViewModel(private val container: AppContainer) : ViewModel() {
                 entries += DrawerEntry.Item(BookSource.WANT_TO_READ, nameRes = R.string.nav_want_to_read, icon = "BookMarked", fallbackIcon = "BookMarked")
                 entries += downloadedEntry()
                 if (user?.can(AuthState.BOOK_REQUEST_ACCESS) == true) {
-                    val open = runCatching { api.requestSummary().mine }.getOrNull()
+                    val open = runCatching { api.requestSummary().badge(user.can(AuthState.MANAGE_BOOK_REQUESTS)) }.getOrNull()
                     entries += DrawerEntry.Action(DrawerAction.Requests, open)
                 }
 
@@ -174,7 +174,8 @@ class ShellViewModel(private val container: AppContainer) : ViewModel() {
     fun refreshRequestCount() {
         if (drawer.value.entries.none { it.isRequests() }) return
         viewModelScope.launch {
-            val open = runCatching { container.api.requestSummary().mine }.getOrNull() ?: return@launch
+            val manages = container.auth.user.value?.can(AuthState.MANAGE_BOOK_REQUESTS) == true
+            val open = runCatching { container.api.requestSummary().badge(manages) }.getOrNull() ?: return@launch
             drawer.update { d ->
                 d.copy(entries = d.entries.map { if (it is DrawerEntry.Action && it.isRequests()) it.copy(count = open) else it })
             }

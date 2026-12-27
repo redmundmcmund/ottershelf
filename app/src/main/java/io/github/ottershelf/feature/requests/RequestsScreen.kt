@@ -2,6 +2,7 @@ package io.github.ottershelf.feature.requests
 
 import android.content.res.Resources
 import android.text.format.Formatter
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -84,6 +85,11 @@ import io.github.ottershelf.R
 import io.github.ottershelf.core.model.BookRequestItem
 import io.github.ottershelf.core.model.RequestStatus
 import io.github.ottershelf.core.util.IsoTime
+import io.github.ottershelf.feature.requests.manage.ManageActions
+import io.github.ottershelf.feature.requests.manage.ManagePanel
+import io.github.ottershelf.feature.requests.manage.ManageUiState
+import io.github.ottershelf.feature.requests.manage.ManageViewModel
+import io.github.ottershelf.feature.requests.manage.RequestAccess
 import io.github.ottershelf.ui.components.AccentButton
 import io.github.ottershelf.ui.components.BookCover
 import io.github.ottershelf.ui.components.EmptyState
@@ -132,14 +138,45 @@ class RequestsActions(
 fun RequestsScreen(navigator: AppNavigator, prefill: RequestPrefill? = null) {
     val viewModel = appViewModel { RequestsViewModel(it, createSavedStateHandle(), prefill) }
     val state by viewModel.state.collectAsStateWithLifecycle()
+    // Kept apart from the rest: only an account that manages requests ever loads anything here.
+    val manager = appViewModel { c -> ManageViewModel(c.requestsRemote) { RequestAccess.of(c.auth.user.value) } }
+    val managed by manager.state.collectAsStateWithLifecycle()
     LifecycleResumeEffect(viewModel) {
         viewModel.setResumed(true)
         onPauseOrDispose { viewModel.setResumed(false) }
     }
+    val managing = state.tab == RequestsTab.Manage && state.access.canManage
+    LifecycleResumeEffect(manager, managing) {
+        manager.setShown(managing)
+        onPauseOrDispose { manager.setShown(false) }
+    }
+    BackHandler(enabled = managing && managed.selected.isNotEmpty()) { manager.clearSelection() }
     val snackbar = remember { SnackbarHostState() }
     val resources = LocalContext.current.resources
     LaunchedEffect(viewModel) {
         viewModel.messages.collect { snackbar.showSnackbar(it.text(resources), duration = SnackbarDuration.Long) }
+    }
+    LaunchedEffect(manager) {
+        manager.notices.collect { snackbar.showSnackbar(it.text(resources), duration = SnackbarDuration.Long) }
+    }
+    LaunchedEffect(manager) { manager.needsDestination.collect { navigator.navigate(Route.RequestDetail(it, approve = true)) } }
+    val manageActions = remember(manager, navigator) {
+        ManageActions(
+            onView = manager::setView,
+            onQuery = manager::setQuery,
+            onSort = manager::setSort,
+            onMediaKind = manager::setMediaKind,
+            onRequester = manager::setRequester,
+            onRefresh = manager::refresh,
+            onMore = manager::loadMore,
+            onOpen = { navigator.navigate(Route.RequestDetail(it.id)) },
+            onApprove = manager::approve,
+            onPickRelease = { navigator.navigate(Route.RequestReleases(it.id)) },
+            onToggle = manager::toggle,
+            onClearSelection = manager::clearSelection,
+            onAsk = manager::ask,
+            onBulk = manager::runOnSelection,
+        )
     }
     val keyboard = LocalSoftwareKeyboardController.current
     val actions = remember(viewModel, navigator) {
@@ -162,7 +199,12 @@ fun RequestsScreen(navigator: AppNavigator, prefill: RequestPrefill? = null) {
             onRefresh = viewModel::refresh,
             onRetry = viewModel::loadRequests,
             onShowDismissed = viewModel::setShowDismissed,
-            onOpenDetail = viewModel::openDetail,
+            onOpenDetail = { id ->
+                // Whoever can fulfil it gets its page; anyone else the sheet.
+                val now = viewModel.state.value
+                val item = now.requests.firstOrNull { it.id == id }
+                if (item != null && now.access.canFulfil(item)) navigator.navigate(Route.RequestDetail(item.id)) else viewModel.openDetail(id)
+            },
             onOpenBook = { id ->
                 viewModel.opening(id)
                 viewModel.openDetail(null)
@@ -174,7 +216,7 @@ fun RequestsScreen(navigator: AppNavigator, prefill: RequestPrefill? = null) {
             onLeave = viewModel::leave,
         )
     }
-    RequestsContent(state, actions, snackbar)
+    RequestsContent(state, actions, snackbar, managed, manageActions)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -183,6 +225,8 @@ fun RequestsContent(
     state: RequestsUiState,
     actions: RequestsActions = RequestsActions(),
     snackbar: SnackbarHostState = remember { SnackbarHostState() },
+    managed: ManageUiState = ManageUiState(),
+    manageActions: ManageActions = ManageActions(),
 ) {
     Scaffold(
         topBar = {
@@ -211,6 +255,11 @@ fun RequestsContent(
                         TabItem(stringResource(R.string.requests_tab_mine), state.tab == RequestsTab.Mine, Modifier.weight(1f)) {
                             actions.onTab(RequestsTab.Mine)
                         }
+                        if (state.access.canManage) {
+                            TabItem(stringResource(R.string.requests_tab_manage), state.tab == RequestsTab.Manage, Modifier.weight(1f)) {
+                                actions.onTab(RequestsTab.Manage)
+                            }
+                        }
                     }
                 }
             }
@@ -236,6 +285,7 @@ fun RequestsContent(
                     icon = "Lock",
                 )
                 state.tab == RequestsTab.Search -> SearchPanel(state, actions, bottom)
+                state.tab == RequestsTab.Manage && state.access.canManage -> ManagePanel(managed, state.access, manageActions, bottom)
                 else -> MinePanel(state, actions, bottom)
             }
         }
@@ -555,7 +605,7 @@ private fun RequestRow(r: BookRequestItem, meId: Long?, actions: RequestsActions
     }
 }
 
-private fun requestMeta(r: BookRequestItem): String = listOfNotNull(
+internal fun requestMeta(r: BookRequestItem): String = listOfNotNull(
     r.authors.takeIf { it.isNotEmpty() }?.joinToString(", "),
     r.publishedYear?.toString(),
     r.targetLibraryName,
@@ -580,7 +630,7 @@ private fun RequestActions(r: BookRequestItem, meId: Long?, actions: RequestsAct
 }
 
 @Composable
-private fun TextAction(text: String, onClick: () -> Unit) {
+internal fun TextAction(text: String, onClick: () -> Unit) {
     Box(
         Modifier
             .height(36.dp)
@@ -749,7 +799,7 @@ private fun DetailNote(label: String, text: String) {
 
 /** The web's RequestStatusBadge: the label on a tinted pill edged in its tone, with a mark. */
 @Composable
-private fun StatusChip(status: String) {
+internal fun StatusChip(status: String) {
     val colors = OttershelfTheme.colors
     val tone = toneOf(status)
     val color = tone.color()
@@ -778,7 +828,7 @@ private fun StatusChip(status: String) {
  * filed) as nodes on a line in the request's tone, and the step it's on named underneath.
  */
 @Composable
-private fun Pipeline(state: PipelineState) {
+internal fun Pipeline(state: PipelineState) {
     val colors = OttershelfTheme.colors
     val tone = state.tone.color()
     val labels = listOf(
@@ -887,10 +937,10 @@ private fun Tone.color(): Color {
 }
 
 @Composable
-private fun statusColor(status: String): Color = toneOf(status).color()
+internal fun statusColor(status: String): Color = toneOf(status).color()
 
 @Composable
-private fun statusLabel(status: String): String = when (status) {
+internal fun statusLabel(status: String): String = when (status) {
     "pending" -> stringResource(R.string.requests_status_pending)
     "approved" -> stringResource(R.string.requests_status_approved)
     "searching" -> stringResource(R.string.requests_status_searching)

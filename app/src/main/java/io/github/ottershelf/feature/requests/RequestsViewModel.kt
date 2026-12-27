@@ -29,8 +29,10 @@ import io.github.ottershelf.core.network.ApiException
 import io.github.ottershelf.core.session.AuthState
 import io.github.ottershelf.feature.book.BookPreview
 import io.github.ottershelf.feature.book.TitleHint
+import io.github.ottershelf.feature.requests.manage.RequestAccess
 
-enum class RequestsTab { Search, Mine }
+/** [Manage]: everyone's requests, only for an account that manages them. */
+enum class RequestsTab { Search, Mine, Manage }
 
 /**
  * Book requests opened for one book (Route.RequestBook, from the ISBN scanner): the fields filled
@@ -112,6 +114,8 @@ data class RequestsUiState(
     val detailId: Long? = null,
     /** The request whose "Cancel this request?" is being asked. */
     val confirmCancelId: Long? = null,
+    /** What the account may do to requests beyond its own asking. */
+    val access: RequestAccess = RequestAccess(),
 ) {
     val detail: BookRequestItem? get() = detailId?.let { id -> requests.firstOrNull { it.id == id } }
     val confirmCancel: BookRequestItem? get() = confirmCancelId?.let { id -> requests.firstOrNull { it.id == id } }
@@ -138,6 +142,7 @@ class RequestsViewModel(
             allowed = me?.can(AuthState.BOOK_REQUEST_ACCESS) != false,
             meId = me?.id,
             destinationId = session.requestLibraryId,
+            access = RequestAccess.of(me),
         ),
     )
     val state: StateFlow<RequestsUiState> = _state.asStateFlow()
@@ -154,7 +159,7 @@ class RequestsViewModel(
     init {
         viewModelScope.launch {
             me = container.refreshUser()
-            _state.update { it.copy(meId = me?.id, allowed = me?.can(AuthState.BOOK_REQUEST_ACCESS) != false) }
+            _state.update { it.copy(meId = me?.id, allowed = me?.can(AuthState.BOOK_REQUEST_ACCESS) != false, access = RequestAccess.of(me)) }
             loadDestinations()
             attempt { api.metadataProviders() }?.let { list ->
                 providerOrder = list.withIndex().associate { it.value.key to it.index }
@@ -212,6 +217,8 @@ class RequestsViewModel(
     /** The screen is resumed (polling runs only then, as the Nexus onResume/onPause). */
     fun setResumed(value: Boolean) {
         resumed = value
+        // Back from a request's page, where it may have changed.
+        if (value && _state.value.tab == RequestsTab.Mine && _state.value.requestsLoaded) loadRequests()
         updatePolling()
     }
 

@@ -24,7 +24,7 @@ for changing it.
 |---|---|---|
 | `App.kt` | `OttershelfApp` (the Application and the Coil `ImageLoader`), `AppContainer` (DI), `Context.appContainer` | data layer |
 | `MainActivity.kt` | The only activity: splash screen (held until the saved appearance is read), `enableEdgeToEdge()`, `setContent { OttershelfTheme(prefs = container.themePrefs) { AppRoot() } }`, sync on resume | shell |
-| `core.model` | `Models.kt`, `RequestModels.kt`: `@Serializable` API types and request bodies. Pure Kotlin. | data layer |
+| `core.model` | `Models.kt`, `RequestModels.kt`, `RequestAdminModels.kt` (managing requests): `@Serializable` API types and request bodies. Pure Kotlin. | data layer |
 | `core.network` | `Api` (REST client and auth), `ApiException`, `ApiJson` (the one Json config), `Connectivity` | data layer |
 | `core.session` | `Session` (server, user, encrypted tokens), `TokenCipher` / `KeystoreTokenCipher`, `AuthState` (signed in or out, current user) | data layer |
 | `core.sync` | `ProgressStore` (positions, sessions, conflicts), `ProgressRemote`, `SyncCoordinator`, `SyncScheduler` + `SyncWorker` (WorkManager), `ReadingChanges`, `PageProgress` + `PageReaderProgress` (the page-based readers' positions and sessions, see "Readers"), `ReadingVisit` (a reader opening's sessions: none sent, and no position saved, until the user moves) | data layer |
@@ -48,7 +48,7 @@ for changing it.
 | `feature.comics` | The comics reader (see "Readers", "The comics reader"): `ComicsScreen` (Comics(bookId, fileId, title): immersive, the settings sheet, the two-positions dialog), `ComicsViewModel` (opening, pages, progress, settings, the next comic), `ComicsChrome.kt` (`ComicsContent`, bars, `NextIssueCard`), `ComicsPages.kt` (the pager of pages or spreads with Telephoto zoom, the vertical strip, tap zones, `PageTurner`), `ComicsSettings.kt`, `ComicPages.kt` (`ComicSource`: server or downloaded CBZ; `LocalCbz` page order; `LocalPageFetcher`; `ComicImages`, the reader's own Coil loader), `SpreadLayout` (the web's spread rules) | comics |
 | `feature.pdf` | The PDF reader (Pdf(bookId, fileId, title, page?); see "The PDF reader"): `PdfScreen` (immersive, sheets, password prompt), `PdfViewModel`, `PdfEngine` (platform PdfRenderer on its own thread) + `PageBitmapCache` + `EnginePageSource`, `PdfViewer.kt` (`ContinuousPages`, `PagedPages`, `readerGestures`), `PdfChrome.kt` (`PdfContent`, bars, contents/search/settings sheets, `PdfPasswordDialog`), `PdfFiles` (downloaded copy, or `serve` into the cache), `PdfOutline` (the document outline reader), `PdfModels.kt` (`PdfUiState`, `PdfSettings`, `PdfMath`: pure, `PdfMathTest`, `PdfOutlineTest`) | pdf |
 | `feature.downloads` | `DownloadsScreen`, `DownloadsViewModel` (the drawer's Downloaded: the book grid of `Downloads.list()` with local positions, downloads on their way first with WorkManager progress, feature.library's views (grid or list, pinch, the view menu; kept as `library.view.<account>.downloaded`) and its quick view on a long press (Read, Book page, Remove download asked first, status); fully offline) | downloads |
-| `feature.requests` | `RequestsScreen`, `RequestsViewModel` (Nexus RequestsActivity: metadata search and request, My requests polled every 5 s while something moves, a detail bottom sheet with the web's pipeline; `RequestPrefill`: opened as RequestBook(isbn, title?, author?) from the scanner, the search already run for that ISBN) | requests |
+| `feature.requests` | `RequestsScreen`, `RequestsViewModel` (Nexus RequestsActivity: metadata search and request, My requests polled every 5 s while something moves, a detail bottom sheet with the web's pipeline; `RequestPrefill`: opened as RequestBook(isbn, title?, author?) from the scanner, the search already run for that ISBN); `manage/`: everyone's requests, a request's page and the release picker (see "Managing requests") | requests |
 | `feature.scan` | ISBN barcode scanning (see "Scanning ISBNs"): `ScanScreen` (Scan(forTimer): permission, camera, navigation) + `ScanViewModel` (lookup, chooser, not-in-library, typed ISBN), `ScanContent.kt` (the overlay, reticle, permission panels and the sheets), `BarcodeCamera` (CameraX `ImageAnalysis` + zxing-cpp, EAN-13 only), `Isbn` / `IsbnInput` (pure: barcode and typed parsing, a frame's first ISBN, check digits, 10/13 conversion), `ScanQuery.kt` (pure: the `isbn` rule query, the title query, `bestCandidate`, `sameWork`, `ScanCard`), `ScanRemote` / `ApiScanRemote`, `ScanEntry.kt` (`ScanForTimerAction`, the Currently Reading card's "Scan a book"); `IsbnTest`, `ScanQueryTest`, `ScanViewModelTest` | scan |
 | `feature.settings` | `SettingsScreen` (account, Appearance, sign-out via AppContainer.signOut, version), `AppearanceScreen` (the web's Display > Theme page: storage mode, colour scheme, 64 accents, radius, surface opacity, dark brightness, pattern gallery; every change live through ThemeRepository), their ViewModels, `SettingsParts.kt` (the web's `.settings-*` card pieces) | settings |
 | `feature.timer` | `TimerScreen` + `TimerViewModel` (Timer(bookId): count up or countdown picked before starting, the time large in a DashCard with the big pause/resume button, Cancel (confirmed) and Save, keep screen on (`KeepScreenOn`), the book strip "28.0%"; Save pauses and opens `SaveSessionSheet`), `TimerResultScreen` + `TimerResultViewModel` (TimerResult(bookId, sessionId): the saved session's `SessionSummary`, or the stopped timer's save form when opened from the notification), `TimerSessions` (book pages, save = stop + `logTimedSession` + `clearFinished`, remembers an edited page total and the unit), `TimerModels.kt` (`TimerBook`, `SaveForm`, `ProgressInput`, `SessionSummary`: pure, `TimerModelsTest`), `TimerBar.kt` (`RunningTimerViewModel`, the Dashboard's `RunningTimerBar`, the reader's `ReaderTimerNotice`) | timer |
@@ -958,6 +958,34 @@ helped: each device opens on its own page boundary, so switching devices may rep
   the top, the last at the end) goes to `onPage`; gestures call `onActivity`; `onPause` on ON_PAUSE,
   `close()` in `onCleared`; `jumps` scroll the viewer.
 
+## Managing requests (`feature.requests.manage`)
+
+- **Who sees it** (`RequestAccess`, the web's requestActions.ts): `manage_book_requests` gives the
+  Requests screen its Manage tab and every action; `book_request_self_fulfill` gives an account the
+  request page for the requests it drives (`fulfillerUserId`, else its own), without deciding, closing and
+  deleting. Both need `book_request_access`. Anyone else keeps the sheet in My requests. The two
+  use different routes of the same shape (`RequestAccess.base`: `admin/book-requests`,
+  `book-request-fulfilment`).
+- **The list** (`ManageViewModel`): the web's views with their counts, search, sort, kind and
+  requester, 50 at a time; a long press selects for approving, rejecting or deleting in bulk
+  (batches of 100, the server's limit; what failed stays selected). It is loaded again every 10 s
+  while something listed is open. A server before 3.9 has no `view-counts` (404): only pending and
+  all, without the search. The drawer's count is everyone's open requests for a manager, as on the web.
+- **A request's page** (`Route.RequestDetail`): decide (a library is required), find a release,
+  review a held import, pick one of several books, cancel, close against a book or a Library
+  Dock file, seeding, earlier attempts. Everything that ends something is confirmed first; files in
+  a download client are deleted only where the client always does so (`alwaysDeletesRemote`), or
+  when removing a torrent with the box ticked.
+- **Releases** (`Route.RequestReleases`): the server searches its indexers (up to a minute, so
+  `Api.send(slow = true)`), and a release's files are read before it can be sent, or a magnet link is given. One send at a time.
+- **No files from the phone:** the web can also upload a book or a .torrent file to a request; the
+  app leaves both out, so it sends the server no files here (docs/play/data-safety.md relies on
+  it). A request uploaded to on the web still shows, and can be cancelled.
+- The server feature `book-request-review-hold` hides holding an import for review on an older server.
+- Tests: `RequestRulesTest` (rules, paths, bodies), `ManageViewModelTest`,
+  `RequestDetailViewModelTest` (with the picker, against `FakeRequestsRemote`),
+  `ManageScreenshotTest`. Never try the actions out on a library people use.
+
 ## Importing from Bookmory (`feature.bookmory`)
 
 Settings > Import > "Import from Bookmory" reads a Bookmory CSV export (picked with the system's
@@ -1529,7 +1557,7 @@ list, a toolbar over the list it shows, and full screens pushed on top. There is
 
 **Routes.** Every screen is a `@Serializable` `Route : NavKey` in `Routes.kt`: Login, Home (the
 Dashboard), BookList(sourceKey, title, query?), Authors(query?), Series(query?), Downloads(query?),
-BookDetail(bookId), BookEdit(bookId) (feature.bookedit), Reader(bookId, fileId, title, cfi?, format?), Comics(bookId, fileId, title), Pdf(bookId, fileId, title, page?) (always built by `ReaderRouter`, see "Readers"), Requests, Settings and Appearance; for the
+BookDetail(bookId), BookEdit(bookId) (feature.bookedit), Reader(bookId, fileId, title, cfi?, format?), Comics(bookId, fileId, title), Pdf(bookId, fileId, title, page?) (always built by `ReaderRouter`, see "Readers"), Requests, RequestDetail(requestId, approve) and RequestReleases(requestId) (feature.requests.manage), Settings and Appearance; for the
 tracker, Calendar (root, drawer key `calendar`), History (root, drawer key `history`), Day(date), ReadingGoals, Timer(bookId) and
 TimerResult(bookId, sessionId); Statistics and Achievements (roots, drawer keys `statistics`, `achievements`) and Rewind(year?); Notes(query?) (root, drawer key `notes`, searched with the shell's search), BookHighlights(bookId, title) and Memorize(bookId?, liked); AddQuote(bookId?, title?, bookFixed, scan) (feature.quotes); Scan(forTimer, pick) and RequestBook(isbn, title?, author?) (feature.scan, see "Scanning ISBNs"). Reader takes an optional `cfi`: it opens at that highlight and, as after a fresh start, saves nothing until a page is turned (the user's own move: reader.js marks a relocate `turned` for a turn, swipe or scroll, and the TOC, slider and sheet jumps count; foliate's settling relocates don't).
 - Routes hold ids and short strings only. They are saved across process death.
@@ -1569,7 +1597,7 @@ with predictive back). It only opens over a root list.
 - Header: the Ottershelf badge, the "Ottershelf" wordmark ("shelf" in the accent),
   username and server. Footer: Settings (pushed) and Sign out.
 - Rows are `ShellViewModel`'s port of `MainActivity.loadNavigation`: Dashboard, All books,
-  Downloaded (count from `Downloads.count`), Book requests (open count, only with
+  Downloaded (count from `Downloads.count`), Book requests (open count, everyone's for a manager; only with
   `book_request_access`; pushes Requests), the Tracking section (Calendar, History, Statistics, Achievements, Notes), a separator, Authors
   and Series (browse counts), then
   Libraries, Smart scopes and Collections with their server icons (`custom:` uploads and unknown

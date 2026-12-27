@@ -650,13 +650,21 @@ class Api(
      * sent as JSON (an empty body when null on POST/PATCH); [parse] gets the response text ("" for
      * a 204). Throws [ApiException] for an HTTP error and IOException when offline.
      */
-    internal suspend fun <T> send(method: String, pathAndQuery: String, body: JsonElement?, parse: (String) -> T): T {
+    internal suspend fun <T> send(
+        method: String,
+        pathAndQuery: String,
+        body: JsonElement?,
+        /** The server asks others before it answers (a release search): wait 90 s rather than 30. */
+        slow: Boolean = false,
+        parse: (String) -> T,
+    ): T {
         val requestBody = when {
             body != null -> json.encodeToString(JsonElement.serializer(), body).toRequestBody(jsonType)
             method == "GET" || method == "DELETE" -> null
             else -> ByteArray(0).toRequestBody(null)
         }
-        return call(client, Request.Builder().url(api(pathAndQuery)).method(method, requestBody).build(), parse)
+        val http = if (slow) streamClient else client
+        return call(http, Request.Builder().url(api(pathAndQuery)).method(method, requestBody).build(), parse)
     }
 
     /**

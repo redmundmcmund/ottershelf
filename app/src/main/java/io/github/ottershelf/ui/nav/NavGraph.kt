@@ -29,6 +29,8 @@ import io.github.ottershelf.feature.quotes.AddQuoteScreen
 import io.github.ottershelf.feature.reader.ReaderScreen
 import io.github.ottershelf.feature.requests.RequestPrefill
 import io.github.ottershelf.feature.requests.RequestsScreen
+import io.github.ottershelf.feature.requests.manage.ReleasesScreen
+import io.github.ottershelf.feature.requests.manage.RequestDetailScreen
 import io.github.ottershelf.feature.scan.ScanScreen
 import io.github.ottershelf.feature.dictionary.DictionariesScreen
 import io.github.ottershelf.feature.dictionary.DictionaryCatalogScreen
@@ -75,6 +77,8 @@ internal fun RouteContent(route: Route, navigator: AppNavigator, chrome: RootChr
         is Route.Pdf -> PdfScreen(route, navigator)
         Route.Requests -> RequestsScreen(navigator)
         is Route.RequestBook -> RequestsScreen(navigator, RequestPrefill(route.title, route.author, route.isbn))
+        is Route.RequestDetail -> RequestDetailScreen(route, navigator)
+        is Route.RequestReleases -> ReleasesScreen(route, navigator)
         is Route.Scan -> ScanScreen(route, navigator)
         Route.Settings -> SettingsScreen(navigator)
         Route.Appearance -> AppearanceScreen(navigator)

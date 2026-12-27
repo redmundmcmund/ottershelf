@@ -85,6 +85,30 @@ data class RequestDownload(
     val downloadedBytes: Long? = null,
     val totalBytes: Long? = null,
     val errorMessage: String? = null,
+    val downloadClientName: String? = null,
+    /** The client deletes a transfer's files with it, so whoever stops one is told. */
+    val alwaysDeletesRemote: Boolean = false,
+    /** magnet, torrent_file, direct_url, nzb_file or upload. */
+    val source: String? = null,
+    val indexerName: String? = null,
+    val automated: Boolean = false,
+    val releaseTitle: String? = null,
+    val releaseSizeBytes: Long? = null,
+    val grabbedAt: String? = null,
+    val createdAt: String? = null,
+    /** The separate books a finished download turned out to hold: one has to be picked. */
+    val releaseUnits: List<ReleaseUnit>? = null,
+) {
+    val moving: Boolean get() = status == "queued" || status == "downloading"
+}
+
+@Serializable
+data class ReleaseUnit(
+    val index: Int = 0,
+    val mediaKind: String = "ebook",
+    val title: String? = null,
+    val contentFileCount: Int = 0,
+    val sizeBytes: Long? = null,
 )
 
 @Serializable
@@ -112,6 +136,21 @@ data class BookRequestItem(
     val subscribers: List<RequestSubscriber> = emptyList(),
     val dismissed: Boolean = false,
     val createdAt: String? = null,
+    val requesterName: String? = null,
+    val seriesName: String? = null,
+    val seriesIndex: Double? = null,
+    val isbn10: String? = null,
+    val isbn13: String? = null,
+    val language: String? = null,
+    val preferredFormats: List<String>? = null,
+    val targetLibraryId: Long? = null,
+    val targetFolderId: Long? = null,
+    val decidedByUsername: String? = null,
+    val decidedByName: String? = null,
+    val decidedAt: String? = null,
+    val selfServe: Boolean = false,
+    /** Who drives the request instead of the one who asked (a self-fulfiller who took it on). */
+    val fulfillerUserId: Long? = null,
 )
 
 @Serializable
@@ -121,7 +160,10 @@ data class BookRequestPage(val items: List<BookRequestItem>, val total: Int)
 data class BookRequestSubmitResult(val request: BookRequestItem, val subscribed: Boolean = false)
 
 @Serializable
-data class BookRequestSummary(val mine: Int = 0, val mineTotal: Int = 0)
+data class BookRequestSummary(val mine: Int = 0, val mineTotal: Int = 0, val active: Int = 0) {
+    /** The drawer's count, as in the web's sidebar: everyone's open requests for a manager, or else the account's own. */
+    fun badge(manages: Boolean): Int = if (manages) active else mine
+}
 
 @Serializable
 data class RequestDestination(val libraryId: Long? = null, val libraryName: String? = null, val folderId: Long? = null)

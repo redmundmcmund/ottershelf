@@ -44,7 +44,8 @@ nothing with any real library: its own database, and a library of nine public-do
 The review account is `reviewer`. It has download, metadata-editing, book-request and
 notification access, and BookOrbit's **demo restricted** flag, so a reviewer cannot change its
 password and lock later reviews out; the same flag hides ratings and the appearance-storage
-switch. The books carry no ISBNs, so an ISBN lookup always goes to the server's metadata
+switch. It does not manage requests, so the Manage tab is hidden. The books carry no ISBNs, so an
+ISBN lookup always goes to the server's metadata
 providers (Open Library, Goodreads and iTunes answered without API keys when this was set up). Requests can be submitted but are never
 fulfilled: the server has no download sources.
 
@@ -92,7 +93,7 @@ What you can test:
   type one.
 - Book requests: menu > Book requests (requests are accepted but not fulfilled on this server).
   Metadata editing: the pencil on a book page.
-- Ratings are not available to this demo account.
+- Ratings, and managing other people's book requests, are not available to this demo account.
 
 Please do not change the account's password.
 ```

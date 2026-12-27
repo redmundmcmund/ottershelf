@@ -80,5 +80,8 @@ class ServerFeatures(
 
         /** Linked editions folded into one card (`collapseLinked`), and the editions' details. 3.10. */
         const val BOOK_EDITIONS = "book-editions"
+
+        /** A grab's `holdForReview`. */
+        const val REQUEST_REVIEW_HOLD = "book-request-review-hold"
     }
 }

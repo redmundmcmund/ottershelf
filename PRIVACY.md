@@ -1,6 +1,6 @@
 # Ottershelf privacy policy
 
-Effective date: 2026-12-01
+Effective date: 2026-12-27
 
 This policy describes how the Ottershelf Android app (package `io.github.ottershelf`) handles
 information. Ottershelf is an open-source reading app for self-hosted BookOrbit servers, published
@@ -54,6 +54,9 @@ The app sends your server what it needs to work, as a result of what you do in t
 - Changes you make to a book's details (title, authors, series, number) and a new cover, if your
   account is allowed to edit metadata. A cover photo you take or pick is reduced in size on the
   phone and uploaded only after you confirm it.
+- If your account may manage or fulfil book requests on the server: your decisions on requests, with
+  any note you add, the searches you run for a request, and the releases and links you choose for it.
+  The server does the searching and downloading; the app uploads no files for requests.
 - If you import a Bookmory export (Settings, Import from Bookmory): the file you pick is read on the
   phone and is not uploaded. After you confirm the preview, the reading dates, read statuses and
   ratings in it are sent to your server, and each book that is not in your library is added as a

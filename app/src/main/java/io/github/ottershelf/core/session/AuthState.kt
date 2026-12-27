@@ -60,6 +60,12 @@ class AuthState(private val session: Session) {
         /** The permission that shows the Requests tab (as the Nexus app and the web decide). */
         const val BOOK_REQUEST_ACCESS = "book_request_access"
 
+        /** Deciding on and fulfilling everyone's book requests. */
+        const val MANAGE_BOOK_REQUESTS = "manage_book_requests"
+
+        /** Finding the releases for the account's own book requests. */
+        const val BOOK_REQUEST_SELF_FULFILL = "book_request_self_fulfill"
+
         /** The permission that allows downloading a book's file (unknown user: allowed, as on the Nexus). */
         const val LIBRARY_DOWNLOAD = "library_download"
     }
