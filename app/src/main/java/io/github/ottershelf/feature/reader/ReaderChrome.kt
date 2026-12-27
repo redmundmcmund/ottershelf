@@ -374,10 +374,12 @@ private fun footerText(state: ReaderUiState, dragging: Float?): String {
     if (FooterMode.of(state.prefs.footerDisplayMode) != FooterMode.PAGE) {
         return stringResource(R.string.reader_footer_no_estimate, pct)
     }
-    val page = state.page
-    val pages = state.pages
+    // Stable pages: only theirs, never foliate's in between (nothing until they're counted).
+    val stable = state.prefs.stablePages && !state.fixedLayout
+    val page = if (stable) state.stablePage.page else state.page?.plus(1)
+    val pages = if (stable) state.stablePage.pages else state.pages
     return if (page != null && pages != null && pages > 0) {
-        stringResource(R.string.reader_position_page, page + 1, pages, pct)
+        stringResource(R.string.reader_position_page, page, pages, pct)
     } else stringResource(R.string.reader_position_percent, pct)
 }
 

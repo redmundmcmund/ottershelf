@@ -5,6 +5,7 @@
 // by section), or for the other formats foliate reads (KEPUB, MOBI, AZW3, AZW, FB2) the whole file
 // from books/files/:fileId/serve, opened with foliate's makeBook as the web reader does.
 import { makeBook, makeStreamingBook } from '../foliate/view.js'
+import { StablePages } from './stable-pages.js'
 
 // The app's bridge, for the page it loaded only. This script is one of the page's own, so a book can
 // load it (or the whole page) again inside a chapter; that copy gets a bridge that does nothing, or
@@ -30,8 +31,11 @@ let view = null
 let settings = {
   css: '', bg: '#ffffff', fg: '#000000', dark: false,
   flow: 'paginated', animated: true, columns: '2', gap: '6%', margin: '28px',
-  maxInlineSize: '720px', maxBlockSize: '1440px', fixedLayoutSpread: 'auto',
+  maxInlineSize: '720px', maxBlockSize: '1440px', fixedLayoutSpread: 'auto', wordsPerPage: 0,
 }
+
+// Page numbers counted in words, in the right margin and the app's footer (settings.wordsPerPage).
+const stablePages = new StablePages(document.getElementById('app'), (at) => native.onStablePages(JSON.stringify(at)))
 
 let appliedCSS = null
 
@@ -50,6 +54,7 @@ function isScrolled() {
 // paginator re-applies its stored styles to each new section itself, and attributes persist.
 function applySettings() {
   applyPageColours()
+  stablePages.setWordsPerPage(settings.wordsPerPage)
   if (!view?.renderer) return
   if (drawnDark !== !!settings.dark) redrawAnnotations()
   if (view.isFixedLayout && settings.fixedLayoutSpread !== openedSpread) {
@@ -581,6 +586,8 @@ async function showBook(book, cfi, percentage) {
     const d = e.detail
     schedulePrefetch(d.section?.current)
     const edges = scrollEdges()
+    const bookEnd = atBookEnd(d.section?.current)
+    stablePages.relocated(d.section?.current, d.range, bookEnd)
     // Only cheap fields here; reading d.cfi/tocItem/kobo*/koreader* would compute them (see the
     // lazy getters in view.js #onRelocate). The full location follows once the page is idle.
     queueRelocate({
@@ -598,7 +605,7 @@ async function showBook(book, cfi, percentage) {
       // Scrolled to the end of a chapter with another after it (a swipe onward goes there).
       chapterEnd: edges.end && hasSectionAfter(d.section?.current, 1),
       // At the end of the book (the next book in the series is offered there).
-      bookEnd: atBookEnd(d.section?.current),
+      bookEnd,
     })
   })
 
@@ -608,6 +615,7 @@ async function showBook(book, cfi, percentage) {
   await view.open(book)
   view.renderer.addEventListener('scroll', onRendererScroll)
   attachPull(view.renderer)
+  stablePages.open(view)
   applySettings()
   await restore(cfi, percentage)
   native.onOpened(JSON.stringify({

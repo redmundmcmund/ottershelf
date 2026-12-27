@@ -694,6 +694,18 @@ routes serve EPUB files only, so these are read as one whole file with foliate's
   its columns' width, anchoring the place wrong until a resize corrected it); and a Margins change
   lays the chapter out again (in pages the container resizes and its observer does that, in the
   scrolled flow nothing resized and the old side padding stayed until the next chapter).
+- **Margins:** Side margins (`margin`, a fraction of the width: foliate's `gap`) and Top and bottom
+  (`verticalMargin`, CSS px: foliate's `margin`; 12, 28 or 56). Scrolled it is the space at a
+  chapter's ends, never under the 28 px the next-chapter line needs.
+- **Stable page numbers** (assets/reader/stable-pages.js; Page numbers in the settings sheet, off
+  until turned on): KOReader's idea, counted in words. A page is `wordsPerPage` words (50 to 5000,
+  250 to begin with), so a place keeps its number at any text size, margin, screen or flow. The
+  page counts every linear section's words once per book in idle moments (each of a streamed book's
+  sections is fetched for it once), and draws page n + 1's number in the right margin beside the
+  line with the (n × `wordsPerPage`)th word: over the page when paginated, in foliate's overlay
+  when scrolled, so it moves with the text. `onStablePages({page, pages})` gives the footer its
+  numbers (the page the top of the screen is on). Vertical writing and fixed-layout books show none.
+  Checked by `?check=stable` below and `StablePagesDeviceTest`.
 - **Pages: the next chapter prepared.** foliate's pre-render patch ([bookorbit-android]) builds the
   next chapter in a hidden View after the current one, in the container's flow, and swaps it in on a
   forward turn. Any other chapter change (a contents pick, the slider, a jump, a turn back into the
@@ -741,7 +753,7 @@ routes serve EPUB files only, so these are read as one whole file with foliate's
   with the screen lit. `hostile.html` in tools/reader-js-test checks the page's side (an animated
   chapter at its top: 180 relocates in 3 s before, none after; part-way down, where they differ:
   181 before, 11 or 12 after, the last one where the page stopped), `ReadingSignsTest` the app's.
-- `tools/reader-js-test/scroll.html?check=scroll|pages|fxl|fxl5` checks these through reader.js in
+- `tools/reader-js-test/scroll.html?check=scroll|pages|fxl|fxl5|stable` checks these through reader.js in
   Chromium on books `make-epubs.sh` builds (a page that isn't on screen sends no scroll events; the
   check sends the one the browser would; `pages`: jumps and turns back between chapters with the
   next one prepared, and the book's last page; `fxl5`: a last page on a spread's right). The

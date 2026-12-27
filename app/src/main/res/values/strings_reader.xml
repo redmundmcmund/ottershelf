@@ -54,7 +54,8 @@
     <string name="reader_line_spacing">Line spacing</string>
     <string name="reader_less">Less</string>
     <string name="reader_more">More</string>
-    <string name="reader_margins">Margins</string>
+    <string name="reader_margins_side">Side margins</string>
+    <string name="reader_margins_vertical">Top and bottom</string>
     <string name="reader_margin_narrow">Narrow</string>
     <string name="reader_margin_normal">Normal</string>
     <string name="reader_margin_wide">Wide</string>
@@ -93,6 +94,11 @@
     <string name="reader_spacing_book">Book</string>
     <!-- %1$s: a number, e.g. 0.05 -->
     <string name="reader_em_value">%1$s em</string>
+    <!-- Page numbers counted in words, the same whatever the text size -->
+    <string name="reader_section_page_numbers">Page numbers</string>
+    <string name="reader_stable_pages">Stable page numbers</string>
+    <string name="reader_words_per_page">Words per page</string>
+    <string name="reader_words_per_page_range">From %1$d to %2$d.</string>
     <string name="reader_page_spreads">Page spreads</string>
     <string name="reader_spread_auto">Book default</string>
     <string name="reader_spread_none">Single page</string>

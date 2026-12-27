@@ -64,6 +64,10 @@ data class TocEntry(val label: String, val href: String? = null, val depth: Int 
 @Serializable
 data class Footnote(val text: String, val href: String)
 
+/** reader.js' stable page on screen (from 1) and their count (`onStablePages`); null while counting or off. */
+@Serializable
+data class StablePage(val page: Int? = null, val pages: Int? = null)
+
 @Serializable
 data class Opened(
     val title: String? = null,
@@ -116,6 +120,11 @@ data class ReaderPrefs(
     val fixedLayoutSpread: String = SPREAD_AUTO,
     /** What the footer shows: a [FooterMode.id] (the web's 0 page, 1 time left in the book, 2 in the chapter). */
     val footerDisplayMode: Int = 0,
+    /** Space above and below the text, CSS px (foliate's `margin`); [margin] is the sides'. */
+    val verticalMargin: Int = DEFAULT_VERTICAL_MARGIN,
+    /** Number the pages by [wordsPerPage], the same at any text size (stable-pages.js). */
+    val stablePages: Boolean = false,
+    val wordsPerPage: Int = DEFAULT_WORDS_PER_PAGE,
 ) {
     val scrolled: Boolean get() = flow == FLOW_SCROLLED
 
@@ -130,6 +139,8 @@ data class ReaderPrefs(
         customFg = PageColor.normalize(customFg) ?: DEFAULT_CUSTOM_FG,
         fixedLayoutSpread = if (fixedLayoutSpread == SPREAD_NONE) SPREAD_NONE else SPREAD_AUTO,
         footerDisplayMode = FooterMode.of(footerDisplayMode).id,
+        verticalMargin = verticalMargin.coerceIn(0, MAX_VERTICAL_MARGIN),
+        wordsPerPage = wordsPerPage.coerceIn(MIN_WORDS_PER_PAGE, MAX_WORDS_PER_PAGE),
     )
 
     companion object {
@@ -159,6 +170,25 @@ data class ReaderPrefs(
         const val MAX_LINE_HEIGHT = 2.2
         /** Narrow, normal, wide. */
         val MARGINS = listOf(0.03, 0.06, 0.10)
+
+        /** The top and bottom margin the reader always had, CSS px. */
+        const val DEFAULT_VERTICAL_MARGIN = 28
+        const val MAX_VERTICAL_MARGIN = 120
+        /** Narrow, normal, wide. */
+        val VERTICAL_MARGINS = listOf(12, DEFAULT_VERTICAL_MARGIN, 56)
+
+        /** About a printed page. */
+        const val DEFAULT_WORDS_PER_PAGE = 250
+        const val MIN_WORDS_PER_PAGE = 50
+        const val MAX_WORDS_PER_PAGE = 5000
+        private const val WORDS_PER_PAGE_STEP = 50
+
+        /** The next (or, [up] false, previous) multiple of 50 words, from any number typed in. */
+        fun stepWordsPerPage(words: Int, up: Boolean): Int {
+            val step = WORDS_PER_PAGE_STEP
+            val next = if (up) (words / step + 1) * step else (words - 1) / step * step
+            return next.coerceIn(MIN_WORDS_PER_PAGE, MAX_WORDS_PER_PAGE)
+        }
 
         // The web's ranges (EPUB_*_MIN/MAX) and its settings panel's steps.
         const val PARAGRAPH_SPACING_MAX = 2.0
@@ -308,6 +338,8 @@ data class ReaderUiState(
     /** foliate's location in the book (0-based) and their count, when known. */
     val page: Int? = null,
     val pages: Int? = null,
+    /** The stable page here ([ReaderPrefs.stablePages]), shown instead of [page]. */
+    val stablePage: StablePage = StablePage(),
     val toc: List<TocEntry> = emptyList(),
     /** The TOC entry the current page belongs to. */
     val tocHref: String? = null,

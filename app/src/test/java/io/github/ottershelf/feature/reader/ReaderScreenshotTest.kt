@@ -77,6 +77,13 @@ class ReaderScreenshotTest {
     }
 
     @Test
+    fun chromeWithStablePages() = captureLightAndDark("reader/reader_chrome_stable") {
+        WithFakeCovers {
+            ReaderContent(state = openState.copy(prefs = ReaderPrefs(stablePages = true, wordsPerPage = 1000), stablePage = StablePage(12, 44))) { modifier -> FakePage(modifier) }
+        }
+    }
+
+    @Test
     fun scrolledAtAChaptersEnd() = captureLightAndDark("reader/reader_scrolled_end") {
         WithFakeCovers {
             ReaderContent(
@@ -86,12 +93,12 @@ class ReaderScreenshotTest {
     }
 
     @Test
-    fun settings() = captureLightAndDark("reader/reader_settings", heightDp = 1180) {
-        SettingsSheet(ReaderPrefs(theme = "sepia", letterSpacing = 0.02, textIndent = 1.5))
+    fun settings() = captureLightAndDark("reader/reader_settings", heightDp = 1420) {
+        SettingsSheet(ReaderPrefs(stablePages = true, wordsPerPage = 1000, theme = "sepia", letterSpacing = 0.02, textIndent = 1.5))
     }
 
     @Test
-    fun settingsScrolledWithCustomColours() = captureLightAndDark("reader/reader_settings_custom", heightDp = 1180) {
+    fun settingsScrolledWithCustomColours() = captureLightAndDark("reader/reader_settings_custom", heightDp = 1420) {
         // Too little contrast: the warning.
         SettingsSheet(ReaderPrefs(theme = "custom", customBg = "#d9e4ec", customFg = "#8a8f98", flow = ReaderPrefs.FLOW_SCROLLED, maxInlineSize = 1160, paragraphSpacing = 0.6))
     }

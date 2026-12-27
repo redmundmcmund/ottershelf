@@ -2,7 +2,8 @@
 // (readerOpen / readerSettings / readerNext with the settings ReaderStyles.pageSettings makes).
 // ?check=scroll (files/6, long chapters), ?check=pages (files/6 in pages: jumps and turns back
 // between chapters with the next one prepared, the book's last page), ?check=fxl (files/7, fixed
-// layout) or ?check=fxl5 (files/8, fixed layout, five pages). Results in window.__result; each
+// layout), ?check=fxl5 (files/8, fixed layout, five pages) or ?check=stable (files/6: stable page
+// numbers, the same at any text size, width and flow). Results in window.__result; each
 // check lists what it saw and `ok`.
 const q = new URLSearchParams(location.search)
 const check = q.get('check') || 'scroll'
@@ -367,12 +368,135 @@ async function fxlEndCheck() {
   size(900, 500)
 }
 
+// --- stable page numbers (stable-pages.js) ---
+
+const PER_PAGE = 250
+
+/** The book's words counted another way: { total, at(n) -> { index, id } } (the paragraph holding the nth). */
+async function bookWords() {
+  const where = []
+  const sections = view().book.sections
+  for (let i = 0; i < sections.length; i++) {
+    const d = await sections[i].createDocument()
+    for (const el of d.querySelectorAll('h1, p')) {
+      for (const w of el.textContent.split(/\s+/)) if (/[a-z0-9]/i.test(w)) where.push({ index: i, id: el.id })
+    }
+  }
+  return { total: where.length, at: (n) => where[n - 1] }
+}
+
+/** The numbers showing, each with the paragraph on its line and whether it is clear of the text and on screen. */
+function numbersShown() {
+  const app = document.getElementById('app').getBoundingClientRect()
+  const scrolled = r().getAttribute('flow') === 'scrolled'
+  const root = scrolled ? r().getContents()[0].overlayer.element : document.getElementById('stable-pages')
+  const frame = doc().defaultView.frameElement.getBoundingClientRect()
+  const column = r().size / (!scrolled && r().size > 720 ? 2 : 1)
+  return Array.from(root.querySelectorAll('.stable-page')).map((el) => {
+    const b = el.getBoundingClientRect()
+    const y = (b.top + b.bottom) / 2
+    // The line of text to its left: the paragraph there, a little way in from the margin.
+    const px = b.left - frame.left
+    let id = null
+    let clear = true
+    for (const p of doc().querySelectorAll('h1, p')) {
+      const range = doc().createRange()
+      range.selectNodeContents(p)
+      for (const l of range.getClientRects()) {
+        if (l.top - 3 > y - frame.top || l.bottom + 3 < y - frame.top) continue
+        if (l.left < px && px - l.left < column) id ??= p.id
+        if (l.left < b.right - frame.left - 1 && l.right > b.left - frame.left + 1) clear = false
+      }
+    }
+    return { page: Number(el.textContent), id, clear, inside: b.left >= app.left && b.right <= app.right + 0.5 }
+  })
+}
+
+const frame = () => new Promise((resolve) => requestAnimationFrame(resolve))
+
+/** Runs [move] and waits for the relocate it brings, then for the numbers to be drawn (the next frame). */
+async function settled(move) {
+  const t = performance.now()
+  move()
+  for (let i = 0; i < 300 && !since(t, 'onRelocate').length; i++) await sleep(10)
+  for (let i = 0; i < 3; i++) await frame()
+}
+
+/** Turns through the whole book (paginated) or its chapters (scrolled), collecting the numbers. */
+async function walkNumbers(words) {
+  const seen = []
+  const footers = []
+  await settled(() => window.readerGoTo(view().book.sections.length - 1))
+  await settled(() => window.readerGoTo(0))
+  for (let i = 0; i < 400; i++) {
+    for (const n of numbersShown()) if (!seen.some((s) => s.page === n.page)) seen.push({ ...n, index: index() })
+    footers.push(last('onStablePages'))
+    if (last('onRelocate')?.bookEnd) break
+    if (r().getAttribute('flow') === 'scrolled') {
+      if (index() === view().book.sections.length - 1) {
+        await settled(() => { container().scrollTop = 1e9 })
+        footers.push(last('onStablePages'))
+        break
+      }
+      await settled(() => window.readerGoTo(index() + 1))
+    } else {
+      await settled(() => window.readerNext())
+    }
+  }
+  const pages = Math.ceil(words.total / PER_PAGE)
+  const expected = Array.from({ length: pages - 1 }, (_, i) => i + 2)
+  const wrongPlace = seen.filter((s) => { const w = words.at((s.page - 1) * PER_PAGE); return w.index !== s.index || w.id !== s.id })
+  const got = footers.map((f) => f?.page)
+  return {
+    pages, seen: seen.map((s) => s.page).join(' '), wrongPlace: wrongPlace.slice(0, 4),
+    overText: seen.filter((s) => !s.clear).length, offScreen: seen.filter((s) => !s.inside).length,
+    footer: [...new Set(got)].join(' '),
+    ok: seen.length === pages - 1 && seen.every((s, i) => s.page === expected[i]) && !wrongPlace.length &&
+      seen.every((s) => s.clear && s.inside) &&
+      got.every((g, i) => i === 0 || g >= got[i - 1]) && got[0] === 1 && got.at(-1) === pages &&
+      footers.every((f) => f?.pages === pages),
+  }
+}
+
+async function stableCheck() {
+  size(411, 780)
+  const base = { ...SETTINGS, flow: 'paginated', animated: false, wordsPerPage: PER_PAGE }
+  window.readerOpen({ bookId: 1, fileId: 6, format: 'kepub', cfi: null, percentage: 0, settings: base })
+  await window.__wait('onOpened', () => true, 20000)
+  await window.__wait('onStablePages', (p) => p.pages > 0, 20000)
+  const words = await bookWords()
+  out.words = words.total
+  out.checks.paginated = await walkNumbers(words)
+  const big = SETTINGS.css.replace('18px', '27px')
+  window.readerSettings({ css: big, gap: '3%', margin: '12px' })
+  await sleep(600)
+  out.checks.largeTextNarrowMargins = await walkNumbers(words)
+  size(1100, 700)
+  window.readerSettings({ css: SETTINGS.css, gap: '6%', margin: '56px', maxInlineSize: '560px' })
+  await sleep(600)
+  out.checks.twoColumns = await walkNumbers(words)
+  size(411, 780)
+  window.readerSettings({ flow: 'scrolled', margin: '28px' })
+  await sleep(800)
+  out.checks.scrolled = await walkNumbers(words)
+  // Another number of words: a new total at once, without counting again.
+  window.readerSettings({ wordsPerPage: 1000 })
+  await sleep(300)
+  const thousand = last('onStablePages')
+  out.checks.thousand = { ...thousand, ok: thousand?.pages === Math.ceil(words.total / 1000) }
+  window.readerSettings({ wordsPerPage: 0 })
+  await sleep(300)
+  const off = { reported: last('onStablePages'), drawn: numbersShown().length }
+  out.checks.off = { ...off, ok: off.reported?.pages === null && off.drawn === 0 }
+}
+
 ;(async () => {
   await sleep(50)
   try {
     if (check === 'fxl') await fxlCheck()
     else if (check === 'fxl5') await fxlEndCheck()
     else if (check === 'pages') await pagesCheck()
+    else if (check === 'stable') await stableCheck()
     else await scrollCheck()
   } catch (e) {
     out.exception = String(e?.stack || e)

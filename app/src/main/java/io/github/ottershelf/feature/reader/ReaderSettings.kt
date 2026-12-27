@@ -20,14 +20,19 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -43,6 +48,8 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
@@ -118,6 +125,7 @@ fun ReaderSettingsContent(
         } else {
             TextSection(prefs, onChange)
             LayoutSection(prefs, onChange, pageWidthDp)
+            PageNumbersSection(prefs, onChange)
             SpacingSection(prefs, onChange)
         }
     }
@@ -174,10 +182,14 @@ private fun LayoutSection(prefs: ReaderPrefs, onChange: (ReaderPrefs) -> Unit, p
         SwitchRow(stringResource(R.string.reader_animated), prefs.animated, enabled = !prefs.scrolled) {
             onChange(prefs.copy(animated = it))
         }
-        SettingRow(stringResource(R.string.reader_margins)) {
-            val labels = listOf(R.string.reader_margin_narrow, R.string.reader_margin_normal, R.string.reader_margin_wide)
+        val labels = listOf(R.string.reader_margin_narrow, R.string.reader_margin_normal, R.string.reader_margin_wide)
+        SettingRow(stringResource(R.string.reader_margins_side)) {
             val selected = ReaderPrefs.MARGINS.indices.minBy { abs(ReaderPrefs.MARGINS[it] - prefs.margin) }
             Segmented(labels.map { stringResource(it) }, selected) { onChange(prefs.copy(margin = ReaderPrefs.MARGINS[it])) }
+        }
+        SettingRow(stringResource(R.string.reader_margins_vertical)) {
+            val selected = ReaderPrefs.VERTICAL_MARGINS.indices.minBy { abs(ReaderPrefs.VERTICAL_MARGINS[it] - prefs.verticalMargin) }
+            Segmented(labels.map { stringResource(it) }, selected) { onChange(prefs.copy(verticalMargin = ReaderPrefs.VERTICAL_MARGINS[it])) }
         }
         SettingRow(stringResource(R.string.reader_page_width)) {
             val labels = listOf(R.string.reader_width_narrow, R.string.reader_width_medium, R.string.reader_width_wide, R.string.reader_width_full)
@@ -186,6 +198,69 @@ private fun LayoutSection(prefs: ReaderPrefs, onChange: (ReaderPrefs) -> Unit, p
             }
         }
     }
+}
+
+@Composable
+private fun PageNumbersSection(prefs: ReaderPrefs, onChange: (ReaderPrefs) -> Unit) {
+    var typing by rememberSaveable { mutableStateOf(false) }
+    Section(stringResource(R.string.reader_section_page_numbers)) {
+        SwitchRow(stringResource(R.string.reader_stable_pages), prefs.stablePages) { onChange(prefs.copy(stablePages = it)) }
+        if (prefs.stablePages) {
+            SettingRow(stringResource(R.string.reader_words_per_page)) {
+                Stepper(
+                    value = prefs.wordsPerPage.toString(),
+                    decreaseLabel = stringResource(R.string.reader_less),
+                    increaseLabel = stringResource(R.string.reader_more),
+                    decreaseIcon = "Minus",
+                    increaseIcon = "Plus",
+                    canDecrease = prefs.wordsPerPage > ReaderPrefs.MIN_WORDS_PER_PAGE,
+                    canIncrease = prefs.wordsPerPage < ReaderPrefs.MAX_WORDS_PER_PAGE,
+                    onDecrease = { onChange(prefs.copy(wordsPerPage = ReaderPrefs.stepWordsPerPage(prefs.wordsPerPage, up = false))) },
+                    onIncrease = { onChange(prefs.copy(wordsPerPage = ReaderPrefs.stepWordsPerPage(prefs.wordsPerPage, up = true))) },
+                    onValue = { typing = true },
+                )
+            }
+        }
+    }
+    if (typing) {
+        WordsPerPageDialog(
+            words = prefs.wordsPerPage,
+            onSet = {
+                typing = false
+                onChange(prefs.copy(wordsPerPage = it))
+            },
+            onDismiss = { typing = false },
+        )
+    }
+}
+
+@Composable
+private fun WordsPerPageDialog(words: Int, onSet: (Int) -> Unit, onDismiss: () -> Unit) {
+    val colors = OttershelfTheme.colors
+    var text by rememberSaveable { mutableStateOf(words.toString()) }
+    val number = text.toIntOrNull()?.takeIf { it in ReaderPrefs.MIN_WORDS_PER_PAGE..ReaderPrefs.MAX_WORDS_PER_PAGE }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.popover,
+        title = { Text(stringResource(R.string.reader_words_per_page)) },
+        text = {
+            OutlinedTextField(
+                value = text,
+                onValueChange = { typed -> text = typed.filter(Char::isDigit).take(4) },
+                singleLine = true,
+                isError = number == null,
+                supportingText = if (number != null) null else {
+                    { Text(stringResource(R.string.reader_words_per_page_range, ReaderPrefs.MIN_WORDS_PER_PAGE, ReaderPrefs.MAX_WORDS_PER_PAGE)) }
+                },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { number?.let(onSet) }),
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { number?.let(onSet) }, enabled = number != null) { Text(stringResource(R.string.reader_done)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.reader_cancel)) } },
+    )
 }
 
 @Composable
@@ -434,6 +509,8 @@ private fun Stepper(
     increaseText: String? = null,
     decreaseIcon: String? = null,
     increaseIcon: String? = null,
+    /** A tap on the value (to type it), when it can be. */
+    onValue: (() -> Unit)? = null,
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         StepButton(decreaseLabel, canDecrease, onDecrease) {
@@ -442,7 +519,9 @@ private fun Stepper(
         }
         Text(
             value,
-            modifier = Modifier.width(64.dp),
+            modifier = Modifier
+                .width(64.dp)
+                .then(if (onValue == null) Modifier else Modifier.clip(RoundedCornerShape(OttershelfTheme.radii.sm)).clickable(role = Role.Button, onClick = onValue).padding(vertical = 10.dp)),
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium.copy(fontSize = 14.sp, fontWeight = FontWeight.Medium),
             color = OttershelfTheme.colors.foreground,

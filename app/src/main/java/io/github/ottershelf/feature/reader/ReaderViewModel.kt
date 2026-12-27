@@ -719,6 +719,11 @@ class ReaderViewModel(
         @JavascriptInterface
         fun onToggleUi() = post { toggleChrome() }
 
+        /** The stable page on screen changed, or the book's words were counted. */
+        @JavascriptInterface
+        fun onStablePages(payload: String) = post {
+            decode(StablePage.serializer(), payload)?.let { at -> _state.update { it.copy(stablePage = at) } }
+        }
 
         /** A footnote reference was tapped: its note shows in a sheet, the page stays where it is. */
         @JavascriptInterface

@@ -52,6 +52,7 @@ import io.github.ottershelf.feature.reader.ReaderUiState
 import io.github.ottershelf.feature.reader.ReadingSigns
 import io.github.ottershelf.feature.reader.Relocate
 import io.github.ottershelf.feature.reader.SelectionWebView
+import io.github.ottershelf.feature.reader.StablePage
 import io.github.ottershelf.feature.reader.pageBackground
 import io.github.ottershelf.ui.theme.OttershelfTheme
 import java.io.File
@@ -61,7 +62,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
 
 /**
- * `window.Android` for the reader page in the device tests: the same eleven methods as
+ * `window.Android` for the reader page in the device tests: the same twelve methods as
  * [ReaderViewModel.Bridge] (reader.js calls exactly these), recording what the page reports.
  *
  * "The user has moved since opening" is followed exactly as [ReaderViewModel] does it: the relocates go
@@ -79,6 +80,7 @@ class ReaderProbe {
     val sessions = CopyOnWriteArrayList<ReadingSession>()
 
     @Volatile var opened: Opened? = null
+    @Volatile var stablePage: StablePage? = null
     @Volatile var error: String? = null
     @Volatile var ready = 0
 
@@ -143,6 +145,12 @@ class ReaderProbe {
 
     @JavascriptInterface
     fun onToggleUi() = record("onToggleUi", null)
+
+    @JavascriptInterface
+    fun onStablePages(payload: String) {
+        record("onStablePages", payload)
+        stablePage = runCatching { ApiJson.decodeFromString(StablePage.serializer(), payload) }.getOrNull()
+    }
 
     @JavascriptInterface
     fun onFootnote(payload: String) = record("onFootnote", payload)

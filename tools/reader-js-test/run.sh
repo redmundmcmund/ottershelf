@@ -26,6 +26,9 @@
 #   http://127.0.0.1:8765/assets/reader/scroll.html?check=pages
 #   http://127.0.0.1:8765/assets/reader/scroll.html?check=fxl
 #   http://127.0.0.1:8765/assets/reader/scroll.html?check=fxl5    (the last page on a spread's right)
+# Stable page numbers: every one found once, in order, beside the right paragraph and clear of the
+# text (pages, large text, two columns, scrolled):
+#   http://127.0.0.1:8765/assets/reader/scroll.html?check=stable
 # A hostile book (scripts inline, in handlers, links, SVG and srcdoc; the reader's page and script
 # and its own /api/ files framed, loaded or refreshed to; links out; a layout animated on every
 # frame) under the reader's own CSP (hostile.html is index.html for this server's origin):

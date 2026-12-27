@@ -7,3 +7,5 @@ html, body {
   -webkit-tap-highlight-color: transparent;
 }
 #app { position: absolute; inset: 0; }
+/* Stable page numbers beside the text (stable-pages.js), over the page and out of touches' way. */
+#stable-pages { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }

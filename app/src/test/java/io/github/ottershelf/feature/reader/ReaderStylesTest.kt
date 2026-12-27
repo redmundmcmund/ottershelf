@@ -107,6 +107,9 @@ class ReaderStylesTest {
         assertEquals(720, prefs.maxInlineSize)
         assertEquals("auto", prefs.fixedLayoutSpread)
         assertEquals(0, prefs.footerDisplayMode)
+        assertFalse(prefs.stablePages)
+        assertEquals("28px", ReaderStyles.pageSettings(prefs, app).margin)
+        assertEquals(0, ReaderStyles.pageSettings(prefs, app).wordsPerPage)
         assertEquals(squash(legacyCss(prefs, app)), squash(cssOf(prefs)))
     }
 
@@ -202,6 +205,38 @@ class ReaderStylesTest {
         // The originals are left as they are.
         val originals = ReaderPrefs(fontSize = 31, lineHeight = 1.7, margin = 0.1, columns = 1)
         assertEquals(originals, originals.normalized())
+    }
+
+    // --- top and bottom margin, stable pages ---------------------------------------------
+
+    @Test
+    fun theTopAndBottomMarginIsItsOwn() {
+        val narrow = ReaderStyles.pageSettings(ReaderPrefs(verticalMargin = 12), app)
+        assertEquals("12px", narrow.margin)
+        assertEquals("6%", narrow.gap) // the sides stay
+        assertEquals("28px", ReaderStyles.pageSettings(ReaderPrefs(margin = 0.10), app).margin)
+        // Scrolled: a chapter's end keeps room for the next chapter's line.
+        assertEquals("28px", ReaderStyles.pageSettings(ReaderPrefs(verticalMargin = 12, flow = "scrolled"), app).margin)
+        assertEquals("56px", ReaderStyles.pageSettings(ReaderPrefs(verticalMargin = 56, flow = "scrolled"), app).margin)
+        assertEquals("120px", ReaderStyles.pageSettings(ReaderPrefs(verticalMargin = 900), app).margin)
+    }
+
+    @Test
+    fun stablePagesAreSentOnlyWhenOn() {
+        assertEquals(0, ReaderStyles.pageSettings(ReaderPrefs(wordsPerPage = 1000), app).wordsPerPage)
+        assertEquals(1000, ReaderStyles.pageSettings(ReaderPrefs(stablePages = true, wordsPerPage = 1000), app).wordsPerPage)
+        assertEquals(50, ReaderStyles.pageSettings(ReaderPrefs(stablePages = true, wordsPerPage = 3), app).wordsPerPage)
+    }
+
+    @Test
+    fun wordsPerPageStepsInFifties() {
+        assertEquals(300, ReaderPrefs.stepWordsPerPage(250, up = true))
+        assertEquals(200, ReaderPrefs.stepWordsPerPage(250, up = false))
+        // From a typed number, to the nearest fifty that way.
+        assertEquals(350, ReaderPrefs.stepWordsPerPage(333, up = true))
+        assertEquals(300, ReaderPrefs.stepWordsPerPage(333, up = false))
+        assertEquals(50, ReaderPrefs.stepWordsPerPage(50, up = false))
+        assertEquals(5000, ReaderPrefs.stepWordsPerPage(5000, up = true))
     }
 
     // --- page colours --------------------------------------------------------------------

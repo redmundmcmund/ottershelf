@@ -8,7 +8,7 @@ const record = (name) => (payload) => {
   window.__waiters = window.__waiters.filter((w) => (w.name === name && w.test(entry.payload) ? (w.resolve(entry.payload), false) : true))
 }
 window.Android = {}
-for (const n of ['onReady', 'onOpened', 'onSelection', 'onSelectionCleared', 'onAnnotationTap', 'onSearchResults', 'onRelocate', 'onLocation', 'onToggleUi', 'onError']) window.Android[n] = record(n)
+for (const n of ['onReady', 'onOpened', 'onSelection', 'onSelectionCleared', 'onAnnotationTap', 'onSearchResults', 'onRelocate', 'onLocation', 'onToggleUi', 'onError', 'onFootnote', 'onStablePages']) window.Android[n] = record(n)
 window.__wait = (name, test = () => true, ms = 15000) => new Promise((resolve, reject) => {
   const hit = window.__calls.find((c) => c.name === name && test(c.payload) && !c.used)
   if (hit) { hit.used = true; return resolve(hit.payload) }

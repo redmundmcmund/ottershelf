@@ -34,6 +34,8 @@ internal data class PageSettings(
     val maxInlineSize: String,
     val maxBlockSize: String,
     val fixedLayoutSpread: String,
+    /** Words in a stable page (stable-pages.js); 0 shows none. */
+    val wordsPerPage: Int = 0,
 )
 
 /**
@@ -44,8 +46,6 @@ internal data class PageSettings(
  */
 internal object ReaderStyles {
 
-    /** The paginator's page margin (above and below the text), as reader.js always had it. */
-    const val MARGIN = "28px"
     const val MAX_BLOCK_SIZE = "1440px"
 
     /** The reader's font stacks for `font` (the book's own for `publisher`). */
@@ -128,12 +128,20 @@ internal object ReaderStyles {
             animated = p.animated,
             columns = p.columns.toString(),
             gap = "${(p.margin * 100).roundToInt()}%",
-            margin = MARGIN,
+            margin = "${verticalMargin(p)}px",
             maxInlineSize = "${p.maxInlineSize}px",
             maxBlockSize = MAX_BLOCK_SIZE,
             fixedLayoutSpread = p.fixedLayoutSpread,
+            wordsPerPage = if (p.stablePages) p.wordsPerPage else 0,
         )
     }
+
+    /**
+     * The page's top and bottom margin, CSS px. Scrolled, it is the space at a chapter's ends, where
+     * the app's "next chapter" line shows, so never less than that needs.
+     */
+    private fun verticalMargin(p: ReaderPrefs): Int =
+        if (p.scrolled) maxOf(p.verticalMargin, ReaderPrefs.DEFAULT_VERTICAL_MARGIN) else p.verticalMargin
 
     /** A number as JavaScript prints it in a template literal: `1.5`, `2`, `0.05`. */
     fun number(value: Double): String =
