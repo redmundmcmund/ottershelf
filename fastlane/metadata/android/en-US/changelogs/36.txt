@@ -1,0 +1,3 @@
+- Reader: top and bottom margins have their own setting
+- Stable page numbers: set how many words make a page. The numbers stay the same at any text size and show in the margin
+- Manage book requests: approve or reject them, find releases and close them, if your server account manages requests

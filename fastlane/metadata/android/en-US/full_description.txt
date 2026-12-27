@@ -6,6 +6,7 @@ Ottershelf is an unofficial, independent app. It is a modified version of BookOr
 
 READING
 - Ebooks: EPUB, KEPUB, MOBI, AZW3, AZW and FB2, in pages or continuous scrolling, with text size, line spacing, margins, fonts, justification, hyphenation and page colours
+- Stable page numbers: set how many words make a page, and numbers stay the same at any text size
 - PDF: continuous or single page, fit to width or page, night mode, outline, search and password-protected files
 - Comics: CBZ, CBR and CB7, paged or vertical scrolling for webtoons, right-to-left, two-page spreads and zoom
 - Highlights in ten colours and four styles, notes, bookmarks and full-text search
@@ -22,7 +23,7 @@ LIBRARY
 - Book pages with your status, rating, private review and reading log; missing page counts are looked up automatically
 - A suggestion for the next unread book in a series
 - Scan a paper book's ISBN barcode to find it in your library
-- Book requests, and editing of titles, authors, series and covers, for accounts with those permissions
+- Book requests and managing them, and editing of titles, authors, series and covers, for accounts with those permissions
 
 TRACKING
 - Reading timer, counting up or down, with a notification to pause or stop it

@@ -37,9 +37,11 @@ affiliated with, approved, sponsored or endorsed by the BookOrbit project.
 ### Reading
 
 - **Ebooks** (EPUB, KEPUB, MOBI, AZW3, AZW, FB2) in a reader built on foliate-js: pages or
-  continuous scrolling, page-turn animation, text size, line spacing, margins, the book's own font
-  or a serif or sans-serif one, justification, hyphenation, page colours (the app's theme,
+  continuous scrolling, page-turn animation, text size, line spacing, side and top-and-bottom
+  margins, the book's own font or a serif or sans-serif one, justification, hyphenation, page colours (the app's theme,
   original, sepia, dark, black or a custom colour), table of contents and full-text search.
+- **Stable page numbers**: count a page as a number of words you choose, so page numbers stay the
+  same at any text size, with each new page's number shown in the margin beside its line.
 - **PDF**: continuous or single-page layout, fit to width or page, night mode (inverted colours),
   outline, search and password-protected files, with per-book or default settings.
 - **Comics** (CBZ, CBR, CB7): paged, infinite or gapless vertical scrolling (for webtoons),
@@ -74,7 +76,8 @@ affiliated with, approved, sponsored or endorsed by the BookOrbit project.
 - **ISBN scanning**: scan the barcode of a paper book to find your library's copy, or see what
   metadata providers know about it and request it.
 - **Book requests**: search your server's metadata providers, request a book and follow your
-  requests (for accounts with request access).
+  requests (for accounts with request access). Accounts that manage requests on the server can also
+  approve or reject them, find and send releases, and close requests.
 - **Metadata editing**: change a book's title, authors, series and number, and its cover (a photo,
   an image from the Photo Picker, or a cover found online through your server), for accounts with
   the permission to edit metadata.
@@ -108,7 +111,8 @@ affiliated with, approved, sponsored or endorsed by the BookOrbit project.
   BookOrbit source of 23 September 2026 (upstream commit `1dd29c7`) [BookOrbit release version].
   Older servers may lack routes it uses; newer ones may change them.
 - Some features depend on your account's permissions on the server: book requests need request
-  access, and metadata editing and ratings need the permission to edit metadata.
+  access, managing them needs the permission to manage requests, and metadata editing and ratings
+  need the permission to edit metadata.
 
 ## Install
 
